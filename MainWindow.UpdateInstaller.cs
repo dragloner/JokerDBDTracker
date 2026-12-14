@@ -156,13 +156,21 @@ if ($cleanupAfterInstall.Count -eq 3) {{
     $backup = Join-Path ([IO.Path]::GetDirectoryName($cleanupAfterInstall[0])) ([IO.Path]::GetFileName($backup))
 }}
 $manifest = Join-Path $target '.joker-installed-files.json'
+function Get-TrackerFileDigest([string]$path) {{
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {{
+        $stream = [System.IO.File]::OpenRead($path)
+        try {{ return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') }}
+        finally {{ $stream.Dispose() }}
+    }} finally {{ $sha.Dispose() }}
+}}
 function Get-OwnedFiles {{
     $files = @{{}}
     foreach ($file in Get-ChildItem -LiteralPath $source -File -Recurse) {{
         $relative = $file.FullName.Substring($source.TrimEnd('\').Length + 1)
         if ($relative -match '(^|\\)(Logs|YouTube_Profile|WebView_Profile)(\\|$)' -or
             $file.Name -in @('update_apply.log', 'update_result.txt', '.joker-installed-files.json')) {{ continue }}
-        $files[$relative] = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+        $files[$relative] = Get-TrackerFileDigest $file.FullName
     }}
     return $files
 }}
@@ -180,7 +188,7 @@ function Remove-ObsoleteFiles($incoming) {{
         while ($directory -and $directory.FullName.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -and
             -not ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint)) {{ $directory = $directory.Parent }}
         if (!$directory -or $directory.FullName.TrimEnd('\') -ne $root.TrimEnd('\')) {{ continue }}
-        if ((Get-FileHash -LiteralPath $old -Algorithm SHA256).Hash -eq $property.Value) {{
+        if ((Get-TrackerFileDigest $old) -eq $property.Value) {{
             Remove-Item -LiteralPath $old -Force
         }}
     }}

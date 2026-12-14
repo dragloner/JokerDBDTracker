@@ -14,7 +14,10 @@ namespace JokerDBDTracker
 
         private void RegisterGlobalHotkeys()
         {
-            var windowHandle = new WindowInteropHelper(_host).Handle;
+#if TRACKER_ENGINE
+            if (!IsKeyboardFocusWithin) return;
+#endif
+            var windowHandle = (PresentationSource.FromVisual(this) as HwndSource)?.Handle ?? new WindowInteropHelper(_host).Handle;
             if (windowHandle == IntPtr.Zero)
             {
                 return;
@@ -43,7 +46,7 @@ namespace JokerDBDTracker
 
         private void UnregisterGlobalHotkeys()
         {
-            var windowHandle = new WindowInteropHelper(_host).Handle;
+            var windowHandle = _hotkeySource?.Handle ?? new WindowInteropHelper(_host).Handle;
             if (windowHandle != IntPtr.Zero)
             {
                 foreach (var (id, _) in _registeredHotkeys)

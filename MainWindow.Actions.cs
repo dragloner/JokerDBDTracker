@@ -65,6 +65,10 @@ namespace JokerDBDTracker
             }
             catch (Exception ex)
             {
+#if TRACKER_ENGINE
+                Services.DiagnosticsService.LogException("Player.Embedded", ex);
+                DesktopEngine.Signal("failed");
+#else
                 if (!IsVisible)
                 {
                     Show();
@@ -81,6 +85,7 @@ namespace JokerDBDTracker
                     T("Ошибка", "Error"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
+#endif
                 return false;
             }
             finally

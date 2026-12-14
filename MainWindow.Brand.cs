@@ -12,7 +12,7 @@ public partial class MainWindow
         // Keep the catalogue usable at 720p and with Windows display scaling.
         if (HeroLayout is null || RecommendationsColumn is null) return;
         var compact = e.NewSize.Height < CompactLayoutHeight;
-        HeroLayout.MinHeight = compact ? 138 : 208;
+        HeroLayout.Height = compact ? 146 : 208;
         HeroContent.Margin = compact ? new Thickness(22, 12, 16, 12) : new Thickness(26, 20, 18, 20);
         LibraryHeroTitle.FontSize = 13;
         HeroStreamTitle.Margin = compact ? new Thickness(0, 4, 0, 8) : new Thickness(0, 8, 0, 16);

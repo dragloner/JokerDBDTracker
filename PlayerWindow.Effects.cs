@@ -2503,7 +2503,11 @@ namespace JokerDBDTracker
                     }
                 }
 
+#if TRACKER_ENGINE
+                DesktopEngine.Signal("effects");
+#else
                 ToggleEffectsPanelStateCore();
+#endif
             }
             finally
             {

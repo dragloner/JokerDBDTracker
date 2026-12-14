@@ -21,7 +21,7 @@ namespace JokerDBDTracker
 
         private void MainCloseButton_Click(object sender, RoutedEventArgs e)
         {
-            Application.Current.Shutdown();
+            Close();
         }
 
         private void MainWindow_StateChanged(object? sender, EventArgs e)
@@ -55,7 +55,7 @@ namespace JokerDBDTracker
 
         private void TryBeginWindowDrag(MouseButtonEventArgs e)
         {
-            if (e.ChangedButton != MouseButton.Left || IsInteractiveElement(e.OriginalSource as DependencyObject))
+            if (!IsVisible || e.ChangedButton != MouseButton.Left || IsInteractiveElement(e.OriginalSource as DependencyObject))
             {
                 return;
             }

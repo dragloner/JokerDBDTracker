@@ -24,7 +24,7 @@ namespace JokerDBDTracker
 
         private async void PositionTimer_Tick(object? sender, EventArgs e)
         {
-            if (Player.CoreWebView2 is null || _isPlayerClosing || _isPlayerNavigationInProgress)
+            if (_isPlayerClosing || _isPlayerNavigationInProgress || Player.CoreWebView2 is null)
             {
                 return;
             }
@@ -149,6 +149,10 @@ namespace JokerDBDTracker
 
                 if (_isOnJokerVideo && !paused && !seeking) PlaybackStarted = true;
                 if (_isOnJokerVideo) LastPlaybackSeconds = (int)Math.Floor(current);
+#if TRACKER_ENGINE
+                if (_isOnJokerVideo && !paused && !seeking && !_isPlayerClosing)
+                    DesktopEngine.Signal($"time:{_video.VideoId}:{LastPlaybackSeconds}");
+#endif
                 if (current > 0.15)
                 {
                     SetPlayerSurfaceVisible(true);

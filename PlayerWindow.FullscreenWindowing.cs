@@ -21,7 +21,11 @@ namespace JokerDBDTracker
     {
         private System.Windows.Rect _boundsBeforeFullscreen;
 
+#if TRACKER_ENGINE
+        private bool IsActive => IsKeyboardFocusWithin;
+#else
         private bool IsActive => _host.IsActive;
+#endif
 
         private void CoreWebView2_ContainsFullScreenElementChanged(object? sender, object e)
         {
@@ -46,6 +50,10 @@ namespace JokerDBDTracker
                 _playerHostMarginBeforeFullscreen = PlayerHostBorder.Margin;
                 _playerHostCornerRadiusBeforeFullscreen = PlayerHostBorder.CornerRadius;
                 ApplyPlayerFullscreenChrome(isFullscreen: true);
+#if TRACKER_ENGINE
+                _host.SetSurfaceFullscreen(true, _appSettings.FullscreenBehavior != "windowed");
+                return;
+#else
                 _host.ResizeMode = ResizeMode.NoResize;
                 if (_appSettings.FullscreenBehavior != "windowed")
                 {
@@ -56,6 +64,7 @@ namespace JokerDBDTracker
                 PulseTopmost();
                 RequestApplyEffects(immediate: false);
                 return;
+#endif
             }
 
             RestoreWindowAfterPlayerFullscreen();
@@ -64,6 +73,9 @@ namespace JokerDBDTracker
         private void RestoreWindowAfterPlayerFullscreen()
         {
             ApplyPlayerFullscreenChrome(isFullscreen: false);
+#if TRACKER_ENGINE
+            _host.SetSurfaceFullscreen(false, false);
+#else
             _host.ResizeMode = _resizeModeBeforePlayerFullscreen == ResizeMode.NoResize
                 ? ResizeMode.CanResize
                 : _resizeModeBeforePlayerFullscreen;
@@ -77,6 +89,7 @@ namespace JokerDBDTracker
             _host.WindowState = _windowStateBeforePlayerFullscreen == WindowState.Minimized
                 ? WindowState.Maximized
                 : _windowStateBeforePlayerFullscreen;
+#endif
             // Re-apply panel layout after window state transition settles to ensure column widths stick.
             Dispatcher.BeginInvoke(() =>
             {
@@ -92,7 +105,11 @@ namespace JokerDBDTracker
         {
             if (TopBarPanel is not null)
             {
-                TopBarPanel.Visibility = isFullscreen ? Visibility.Collapsed : Visibility.Visible;
+    #if TRACKER_ENGINE
+            TopBarPanel.Visibility = Visibility.Collapsed;
+#else
+            TopBarPanel.Visibility = isFullscreen ? Visibility.Collapsed : Visibility.Visible;
+#endif
             }
 
             if (MainRootGrid is not null)
@@ -216,7 +233,7 @@ namespace JokerDBDTracker
             _host.Topmost = true;
             Dispatcher.BeginInvoke(() =>
             {
-                _host.Topmost = false;
+                if (_host.IsVisible) _host.Topmost = false;
             }, DispatcherPriority.ApplicationIdle);
         }
 
@@ -344,6 +361,7 @@ namespace JokerDBDTracker
 
         private void TryBeginWindowDrag(MouseButtonEventArgs e)
         {
+            if (!_host.IsVisible) return;
             if (e.ChangedButton != MouseButton.Left || IsInteractiveElement(e.OriginalSource as DependencyObject))
             {
                 return;
@@ -432,7 +450,7 @@ namespace JokerDBDTracker
                 _isPlayerNavigationInProgress = false;
                 _isPlayerRuntimeReady = false;
                 SetPlayerInteractionsEnabled(false);
-                _host.Topmost = false;
+                if (_host.IsVisible) _host.Topmost = false;
                 _positionTimer.Stop();
                 _effectsApplyTimer.Stop();
                 _resizeSettleDebounceTimer.Stop();

@@ -1,0 +1,349 @@
+.detailbar,
+.toolTabs,
+.pref,
+.medal,
+.effect button,
+.adjust {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.detailbar {
+  justify-content: flex-start;
+}
+.detailbar button,
+.toolTabs button,
+.toolBody button {
+  font-size: 14px;
+  padding: 8px 12px;
+  min-height: 36px;
+}
+.detailbar button:not(.primary),
+.toolTabs button,
+.toolBody button {
+  background: #a5c9ff0a;
+  border: 1px solid #a2c9ff12;
+}
+.detailbar button[aria-pressed='true'],
+.toolTabs button[aria-pressed='true'],
+.effect button[aria-pressed='true'] {
+  color: #87d5ff;
+  background: #268ced26;
+  border-color: #65c5ff4d;
+}
+.detailbar button:hover:enabled,
+.toolTabs button:hover:enabled,
+.toolBody button:hover:enabled {
+  background-color: #4b9ce82e;
+}
+.detailbar small {
+  flex-basis: 100%;
+  color: #ffcb98;
+}
+.detailBody,
+.toolBody {
+  animation: enter 0.2s ease-out;
+}
+.detailBody h2,
+.preferences > h2,
+.detailBody > .detailbar {
+  margin-top: 24px;
+}
+.medals,
+.prefgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.medal,
+.pref {
+  border: 1px solid #9ec1e71c;
+  border-radius: 16px;
+  padding: 18px;
+  background: linear-gradient(125deg, #151f2f, #0e1621);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.medal {
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 16px;
+  color: #c0ccda;
+  flex-wrap: nowrap;
+}
+.medal p,
+.toolBody p {
+  padding: 5px 0 0;
+  color: #9fb0c6;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.seal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  background: #a0caff0a;
+  color: #788ba4;
+}
+.earned {
+  border-color: #59b9ff40;
+  background: linear-gradient(125deg, #153052, #101c2c);
+  color: white;
+}
+.earned .seal {
+  background: #318aff26;
+  color: #7ad5ff;
+  box-shadow: inset 0 0 0 1px #65c5ff28;
+}
+.task {
+  flex-direction: column;
+  gap: 7px;
+}
+.task p {
+  flex: 1;
+}
+.task .detailbar {
+  width: 100%;
+  justify-content: space-between;
+}
+.task b,
+.noted,
+.adjust b {
+  color: #7ed4ff;
+}
+.task small,
+.slot small {
+  color: #adc0d6;
+}
+.task progress {
+  width: 100%;
+  height: 7px;
+  accent-color: #58caff;
+}
+.noted {
+  padding: 14px 0;
+}
+.stick {
+  position: sticky;
+  top: 0;
+  padding: 14px 0;
+  background: #0d1420f5;
+  z-index: 2;
+}
+.preferences {
+  margin-top: 24px;
+}
+.pref {
+  width: 100%;
+  min-height: 68px;
+  font-weight: 500;
+  gap: 8px;
+}
+.pref select,
+.slot select,
+.slot input {
+  padding: 7px 10px;
+  background: #091323;
+  border-radius: 8px;
+  border: 1px solid #8199b444;
+  min-width: 0;
+  max-width: 100%;
+}
+.pref input {
+  min-width: 70px;
+  flex: 1;
+  width: 90px;
+}
+input[type='range'] {
+  accent-color: #57bfff;
+  cursor: pointer;
+}
+.switch {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 23px;
+  height: 23px;
+  border: 1px solid #9eb4cd66;
+  border-radius: 8px;
+}
+[aria-pressed='true'] > .switch {
+  background: #63ccff;
+  color: #081526;
+  border-color: transparent;
+}
+.switch svg {
+  width: 16px;
+  height: 16px;
+}
+.toolTabs {
+  justify-content: flex-start;
+  gap: 4px;
+  padding-bottom: 10px;
+  flex: none;
+}
+.toolTabs button {
+  padding: 6px 9px;
+  min-height: 32px;
+  font-size: 13px;
+}
+.toolPanel {
+  border-radius: 18px;
+  border: 1px solid #92baff1c;
+  background: linear-gradient(160deg, #192c45, #101723 40%);
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.toolPanel > .detailbar {
+  padding: 10px 14px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.toolBody {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+}
+.toolBody button,
+.toolPanel h2 {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.toolBody button {
+  font-size: 13px;
+  padding: 8px;
+  text-align: left;
+}
+.effect button,
+.toolReset,
+.preset {
+  width: 100%;
+  margin-bottom: 5px;
+}
+.effect button {
+  flex-wrap: nowrap;
+}
+.adjust {
+  padding: 10px 6px;
+  font-size: 13px;
+}
+.adjust input {
+  width: 100%;
+  margin: 0;
+}
+.soundboard {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.preset,
+.slot {
+  display: grid;
+  gap: 6px;
+  justify-content: stretch;
+  min-width: 0;
+}
+.preset em {
+  white-space: normal;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.slot {
+  margin-bottom: 14px;
+  gap: 9px;
+}
+.slot input,
+.slot select {
+  width: 100%;
+  font-size: 14px;
+}
+.slot .detailbar {
+  gap: 4px;
+}
+.momentRow {
+  flex-wrap: nowrap;
+  margin-top: 8px;
+}
+.momentRow button:first-child {
+  flex: 1;
+}
+@media (max-width: 980px) {
+  .stage.withTools:not(.wide, .floating, .fullscreen) {
+    grid-template-columns: minmax(0, 1fr) 248px;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .withTools .stagebar {
+    gap: 1px;
+  }
+  .withTools .stagebar button {
+    min-width: 32px;
+    padding: 4px;
+  }
+  .withTools .playing span {
+    display: none;
+  }
+  .toolTabs button {
+    padding: 5px 7px;
+    font-size: 12px;
+  }
+  .profileCover h2 {
+    font-size: 34px;
+  }
+}
+@container (max-width:650px) {
+  .profileCover {
+    gap: 14px;
+    padding: 20px;
+  }
+  .profileCover h2 {
+    font-size: 30px;
+  }
+  .profileAvatar {
+    width: 72px;
+    height: 72px;
+  }
+  .line b {
+    white-space: normal;
+  }
+}
+
+.stats {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+.stats > div {
+  padding: 16px;
+  font-size: clamp(20px, 1.65vw, 30px);
+}
+@container (max-width:1030px) {
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (max-width:540px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.detailbar .primary {
+  padding-inline: 18px;
+}
+.progressView > .detailbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #0b121ff5;
+  padding-block: 10px;
+}

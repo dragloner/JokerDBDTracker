@@ -1,0 +1,33 @@
+{
+  "productName": "JokerDBDTracker",
+  "version": "1.5.0",
+  "identifier": "com.dragloner.jokerdbdtracker.preview",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "npm run build",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npm run dev"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "JokerDBDTracker 1.5",
+        "width": 1340,
+        "height": 840,
+        "minWidth": 760,
+        "minHeight": 520,
+        "maximized": true,
+        "backgroundColor": "#0b0f16"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost 'self'; img-src 'self' data: https://i.ytimg.com; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'"
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": [
+      "icons/icon.ico"
+    ]
+  }
+}

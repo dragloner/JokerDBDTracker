@@ -70,8 +70,9 @@ namespace JokerDBDTracker
 
         private void UpdateGlobalHotkeysForTypingFocusState()
         {
-            if (!IsActive)
+            if (!IsActive || _isPlayerClosing)
             {
+                UnregisterGlobalHotkeys();
                 return;
             }
 

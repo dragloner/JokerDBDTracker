@@ -46,7 +46,7 @@ namespace JokerDBDTracker
 
         private void TopTabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (!IsLoaded || e.OriginalSource != TopTabControl)
+            if (!MainRootBorder.IsLoaded || e.OriginalSource != TopTabControl)
             {
                 return;
             }

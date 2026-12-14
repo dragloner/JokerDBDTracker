@@ -216,7 +216,6 @@ namespace JokerDBDTracker
             var inProgress = _allVideos
                 .Where(v => v.HasResumePosition)
                 .OrderByDescending(v => v.LastViewedAtUtc)
-                .Take(5)
                 .ToList();
 
             ContinueWatchingList.ItemsSource = inProgress;

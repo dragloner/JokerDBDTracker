@@ -17,7 +17,7 @@ namespace JokerDBDTracker
             finally { _isCatalogLoading = false; ReloadCatalogButton.IsEnabled = true; }
         }
 
-        private async Task LoadVideosCoreAsync()
+        private async Task LoadVideosCoreAsync(bool cacheOnly = false)
         {
             // Load timecodes alongside history — both are lightweight local files.
             try
@@ -174,6 +174,7 @@ namespace JokerDBDTracker
             var cached = await _streamsService.ReadCachedCatalogAsync();
             if (_allVideos.Count == 0 && cached is not null)
                 ApplyCatalog(cached.Videos);
+            if (cacheOnly) return;
             try
             {
                 using var streamsLoadCts = new CancellationTokenSource(TimeSpan.FromSeconds(35));

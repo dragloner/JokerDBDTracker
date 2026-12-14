@@ -13,12 +13,14 @@
         <Style TargetType="Button" BasedOn="{StaticResource Brand.Button}"/>
 
         <Style x:Key="BackButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="0,0,5,4"/>
             <Setter Property="FontSize" Value="15"/>
             <Setter Property="Padding" Value="24,10"/>
             <Setter Property="Background" Value="#CC46483E"/>
         </Style>
 
         <Style x:Key="EffectButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="0,0,5,4"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Padding" Value="12,8"/>
             <Setter Property="Background" Value="#CC3B3C35"/>
@@ -292,13 +294,15 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="TabControl">
                         <Grid>
-                            <Border
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                            <WrapPanel IsItemsHost="True" Margin="0,0,0,4"/>
+                            <Border Grid.Row="1"
                                     Background="#961D1D1A"
                                     BorderBrush="#54554A"
                                     BorderThickness="1"
                                     CornerRadius="12"
                                     Padding="8">
-                                <ContentPresenter ContentSource="SelectedContent"/>
+                                <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
                             </Border>
                         </Grid>
                     </ControlTemplate>
@@ -312,7 +316,7 @@
             <Setter Property="BorderBrush" Value="#7B725F"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="14,7"/>
-            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Margin" Value="0,0,5,5"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
@@ -322,8 +326,8 @@
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="10"
                                 Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"/>
+                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" RecognizesAccessKey="True"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -891,81 +895,54 @@
                  BorderThickness="1"
                  CornerRadius="14"
                  MouseLeftButtonDown="TopBarPanel_MouseLeftButtonDown">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="12"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="8"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="8"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="8"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="8"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="8"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <Button x:Name="BackToListButton"
-                        Grid.Column="0"
+            <DockPanel LastChildFill="True">
+                <StackPanel x:Name="PlayerCaptionControls" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button
+                        Content="&#xE921;"
+                        Style="{StaticResource WindowControlButtonStyle}"
+                        Click="MinimizeButton_Click"/>
+                    <Button x:Name="WindowSizeButton"
+                        Content="&#xE922;"
+                        Style="{StaticResource WindowControlButtonStyle}"
+                        Click="ToggleWindowSizeButton_Click"/>
+                    <Button
+                        Content="&#xE8BB;"
+                        Style="{StaticResource WindowCloseButtonStyle}"
+                        Click="CloseWindowButton_Click"/>
+                </StackPanel>
+                <DockPanel LastChildFill="True" Margin="0,0,8,0">
+                    <WrapPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
+                        <Button x:Name="BackToListButton"
                         Content="Назад к списку"
                         Style="{StaticResource BackButtonStyle}"
                         Click="BackButton_Click"/>
-
-
-
-                <Button x:Name="ToggleEffectsPanelButton"
-                        Grid.Column="2"
+                        <Button x:Name="ToggleEffectsPanelButton"
                         Content="Скрыть эффекты"
                         Style="{StaticResource EffectButtonStyle}"
                         Click="ToggleEffectsPanelButton_Click"/>
-
-                <Button x:Name="ToggleChatDockButton"
-                        Grid.Column="4"
+                        <Button x:Name="ToggleChatDockButton"
                         Padding="14,8"
                         FontSize="14"
-                        Content="Чат слева"
+                        Content="Чат"
                         Style="{StaticResource EffectButtonStyle}"
                         Click="ToggleChatDockButton_Click"/>
-
-                <Button x:Name="ToggleCommentsDockButton"
-                        Grid.Column="6"
+                        <Button x:Name="ToggleCommentsDockButton"
                         Padding="14,8"
                         FontSize="14"
-                        Content="Комментарии снизу"
+                        Content="Комментарии"
                         Style="{StaticResource EffectButtonStyle}"
                         Click="ToggleCommentsDockButton_Click"/>
-
-                <DockPanel Grid.Column="7" Margin="8,0">
-                    <Button x:Name="StopQueueButton" DockPanel.Dock="Right" Padding="8,3" Visibility="Collapsed" Click="StopQueueButton_Click"/>
+                        <Button x:Name="StopQueueButton" Padding="8,3" Visibility="Collapsed" Click="StopQueueButton_Click"/>
+                    </WrapPanel>
                     <TextBlock x:Name="VideoTitleText"
-                           Margin="12,0,0,0"
+                           Margin="2,0,0,0"
                            VerticalAlignment="Center"
                            Foreground="#FAF9F8"
                            FontWeight="SemiBold"
                            FontSize="19"
                            TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
-
-                <Button Grid.Column="9"
-                        Content="&#xE921;"
-                        Style="{StaticResource WindowControlButtonStyle}"
-                        Click="MinimizeButton_Click"/>
-
-                <Button x:Name="WindowSizeButton"
-                        Grid.Column="11"
-                        Content="&#xE922;"
-                        Style="{StaticResource WindowControlButtonStyle}"
-                        Click="ToggleWindowSizeButton_Click"/>
-
-                <Button Grid.Column="13"
-                        Content="&#xE8BB;"
-                        Style="{StaticResource WindowCloseButtonStyle}"
-                        Click="CloseWindowButton_Click"/>
-            </Grid>
+            </DockPanel>
         </Border>
 
         <Grid Grid.Row="1">
@@ -1004,24 +981,24 @@
                         <Grid ClipToBounds="True">
                             <Image x:Name="PlayerLoadingCover" Stretch="UniformToFill" Opacity="0.55"/>
                             <Rectangle Fill="#A6101218"/>
-                        <Border Width="460"
+                        <Border MaxWidth="460" Margin="8"
                                 Padding="2"
                                 CornerRadius="18"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#86CEC9BF" Offset="0"/>
-                                    <GradientStop Color="#5D9A917C" Offset="1"/>
+                                    <GradientStop Color="#784394D1" Offset="0"/>
+                                    <GradientStop Color="#3036658E" Offset="1"/>
                                 </LinearGradientBrush>
                             </Border.Background>
-                            <Border Padding="24"
+                            <Border x:Name="LoadingCard" Padding="20"
                                     CornerRadius="16"
-                                    Background="#D82F3029"
-                                    BorderBrush="#5AB7B0A1"
+                                    Background="#F0101927"
+                                    BorderBrush="#3054AEEE"
                                     BorderThickness="1">
                                 <StackPanel>
-                                    <Border Width="84" Height="84" CornerRadius="42" BorderThickness="2" BorderBrush="#E7BD72" HorizontalAlignment="Center" Margin="0,0,0,20">
+                                    <Border x:Name="LoadingAvatar" Width="64" Height="64" CornerRadius="42" BorderThickness="2" BorderBrush="#57C7FF" HorizontalAlignment="Center" Margin="0,0,0,20">
                                         <Border.Background><ImageBrush ImageSource="{StaticResource Brand.Smile}" Stretch="UniformToFill"/></Border.Background>
                                     </Border>
                                     <TextBlock x:Name="PlayerLoadingHeaderText"
@@ -1033,7 +1010,7 @@
                                     <TextBlock x:Name="PlayerLoadingText"
                                                Margin="0,10,0,0"
                                                Text="Подготовка YouTube..."
-                                               Foreground="#C4BFB3"
+                                               Foreground="#B6C7DC"
                                                FontSize="16"
                                                TextAlignment="Center"
                                                TextWrapping="Wrap"/>

@@ -436,9 +436,9 @@
         </Style>
 
         <Style x:Key="TopNavButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Height" Value="48"/>
+            <Setter Property="Height" Value="40"/>
             <Setter Property="Margin" Value="0,0,0,8"/>
-            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="18,10"/>
             <Setter Property="HorizontalContentAlignment" Value="Left"/>

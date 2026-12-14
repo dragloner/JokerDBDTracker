@@ -43,19 +43,17 @@
             MouseLeftButtonDown="MainRootBorder_MouseLeftButtonDown">
         <Grid>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-            <Border x:Name="LibraryNavigation" Grid.Row="0" Height="56" Padding="14,5" Background="#13151C" BorderBrush="#262933" BorderThickness="0,0,0,1">
-                <DockPanel LastChildFill="False">
-                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+            <Border x:Name="LibraryNavigation" Grid.Row="0" MinHeight="56" Padding="14,5" Background="#13151C" BorderBrush="#262933" BorderThickness="0,0,0,1">
+                <WrapPanel Orientation="Horizontal">
                         <Border Width="38" Height="38" CornerRadius="19" Margin="0,0,10,0"><Border.Background><ImageBrush ImageSource="{StaticResource Brand.Portrait}" Stretch="UniformToFill"/></Border.Background></Border>
-                        <TextBlock Text="JOKERDBD" FontSize="18" FontWeight="Bold" Foreground="#FFF6EA" VerticalAlignment="Center" Margin="0,0,28,0"/>
-                        <Button x:Name="HomeNavButton" Tag="&#xE80F;" Margin="2,0" BorderThickness="0" Padding="12,5" Style="{StaticResource TopNavButtonStyle}" Content="Главная" Click="HomeNavButton_Click"/>
-                        <Button x:Name="CatalogNavButton" Tag="&#xE8A9;" Margin="2,0" BorderThickness="0" Padding="12,5" Style="{StaticResource TopNavButtonStyle}" Content="Каталог" Click="CatalogNavButton_Click"/>
-                        <Button x:Name="FavoritesNavButton" Tag="&#xE734;" Margin="2,0" BorderThickness="0" Padding="12,5" Style="{StaticResource TopNavButtonStyle}" Content="Избранное" Click="FavoritesNavButton_Click"/>
-                        <Button x:Name="ProfileNavButton" Tag="&#xE77B;" Margin="2,0" BorderThickness="0" Padding="12,5" Style="{StaticResource TopNavButtonStyle}" Content="Профиль" Click="ProfileNavButton_Click"/>
-                        <Button x:Name="SettingsNavButton" Tag="&#xE713;" Margin="2,0" BorderThickness="0" Padding="12,5" Style="{StaticResource TopNavButtonStyle}" Content="Настройки" Click="SettingsNavButton_Click"/>
-                    </StackPanel>
-                    <Button DockPanel.Dock="Right" x:Name="ReloadCatalogButton" Content="Обновить каталог" Click="ReloadCatalogButton_Click" Margin="10,0,0,0" Padding="12,4"/>
-                </DockPanel>
+                        <TextBlock Text="JOKERDBD" FontSize="18" FontWeight="Bold" Foreground="#FFF6EA" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                        <Button x:Name="HomeNavButton" Tag="&#xE80F;" Margin="2,0" BorderThickness="0" Padding="8,4" Style="{StaticResource TopNavButtonStyle}" Content="Главная" Click="HomeNavButton_Click"/>
+                        <Button x:Name="CatalogNavButton" Tag="&#xE8A9;" Margin="2,0" BorderThickness="0" Padding="8,4" Style="{StaticResource TopNavButtonStyle}" Content="Каталог" Click="CatalogNavButton_Click"/>
+                        <Button x:Name="FavoritesNavButton" Tag="&#xE734;" Margin="2,0" BorderThickness="0" Padding="8,4" Style="{StaticResource TopNavButtonStyle}" Content="Избранное" Click="FavoritesNavButton_Click"/>
+                        <Button x:Name="ProfileNavButton" Tag="&#xE77B;" Margin="2,0" BorderThickness="0" Padding="8,4" Style="{StaticResource TopNavButtonStyle}" Content="Профиль" Click="ProfileNavButton_Click"/>
+                        <Button x:Name="SettingsNavButton" Tag="&#xE713;" Margin="2,0" BorderThickness="0" Padding="8,4" Style="{StaticResource TopNavButtonStyle}" Content="Настройки" Click="SettingsNavButton_Click"/>
+                    <Button x:Name="ReloadCatalogButton" Content="Обновить каталог" Click="ReloadCatalogButton_Click" Margin="4,0,0,0" Padding="8,4" FontSize="13"/>
+                </WrapPanel>
             </Border>
             <Grid x:Name="LibraryWorkspace" Grid.Row="1" Margin="24,10,24,12">
             <Grid.RowDefinitions>
@@ -158,14 +156,14 @@
             </Border>
 
             <Border x:Name="LibraryHero" Grid.Row="2" Background="#191C26" ClipToBounds="True">
-                <Grid x:Name="HeroLayout" MinHeight="172">
+                <Grid x:Name="HeroLayout" Height="146">
                     <Image Source="{StaticResource Brand.Medals}" HorizontalAlignment="Right" Width="680" Stretch="UniformToFill"/>
                     <Image Source="{Binding ThumbnailUrl}" x:Name="HeroCover" HorizontalAlignment="Right" Width="680" Stretch="UniformToFill"/>
                     <Rectangle><Rectangle.Fill><LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5"><GradientStop Color="#191C26" Offset="0.12"/><GradientStop Color="#F2191C26" Offset="0.38"/><GradientStop Color="#19191C26" Offset="0.88"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
                     <StackPanel x:Name="HeroContent" HorizontalAlignment="Left" VerticalAlignment="Center" MaxWidth="665" Margin="28,16">
                         <TextBlock x:Name="LibraryHeroTitle" Text="ВИДЕО JOKERDBD" Foreground="#F1C47E" FontWeight="SemiBold"/>
                         <TextBlock x:Name="HeroStreamTitle" Foreground="White" FontSize="30" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="84" Margin="0,5,0,12"/>
-                        <StackPanel Orientation="Horizontal"><Button x:Name="HeroStartButton" Style="{StaticResource Brand.PrimaryButton}" IsEnabled="False" Click="HeroStartButton_Click"><TextBlock x:Name="HeroStartText" Text="Смотреть"/></Button><TextBlock x:Name="HeroResumeText" Foreground="#E5E1DC" Margin="14,0" VerticalAlignment="Center"/></StackPanel>
+                        <WrapPanel Orientation="Horizontal"><Button x:Name="HeroStartButton" Style="{StaticResource Brand.PrimaryButton}" IsEnabled="False" Click="HeroStartButton_Click"><TextBlock x:Name="HeroStartText" Text="Смотреть"/></Button><TextBlock x:Name="HeroResumeText" Foreground="#E5E1DC" Margin="14,0" VerticalAlignment="Center"/></WrapPanel>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -832,7 +830,7 @@
                 <Border x:Name="RecommendationsPanel" Grid.ColumnSpan="3"
                         Grid.Row="2"
                         Grid.Column="0"
-                        Padding="14"
+                        Padding="4"
                         Style="{StaticResource HomeGlassPanelStyle}">
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition x:Name="QueueColumn" Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -844,16 +842,18 @@
                                 BorderBrush="#00232830"
                                 BorderThickness="1"
                                 CornerRadius="12"
-                                Padding="12,10"
+                                Padding="10,8"
                                 Visibility="Collapsed">
-                            <StackPanel>
-                                <TextBlock x:Name="ContinueWatchingHeaderText"
+                            <DockPanel LastChildFill="True">
+                                <TextBlock x:Name="ContinueWatchingHeaderText" DockPanel.Dock="Top"
                                            Text="Продолжить просмотр"
                                            Foreground="#F2F0ED"
                                            FontSize="14"
                                            FontWeight="Bold"
                                            Margin="0,0,0,8"/>
                                 <ListBox x:Name="ContinueWatchingList"
+                                         ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True"
+                                         VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.VirtualizationMode="Recycling"
                                          Background="Transparent"
                                          BorderThickness="0"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -901,11 +901,11 @@
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                            </StackPanel>
+                            </DockPanel>
                         </Border>
 
                         <!-- ── Watch Queue ── -->
-                        <Border x:Name="WatchQueueSection" Grid.Column="1" Width="240" Margin="0,0,16,0"
+                        <Border x:Name="WatchQueueSection" Grid.Column="1" Width="256" Margin="0,0,16,0"
                                 Grid.Row="2"
                                 Background="#191D26"
                                 BorderBrush="#00232830"
@@ -913,8 +913,8 @@
                                 CornerRadius="12"
                                 Padding="12,10"
                                 Visibility="Collapsed">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,8">
+                            <DockPanel LastChildFill="True">
+                                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
@@ -951,7 +951,7 @@
                                             Click="PlayQueueButton_Click"/>
                                 </Grid>
                                 <ListBox x:Name="WatchQueueList"
-                                         MaxHeight="160"
+
                                          Background="Transparent"
                                          BorderThickness="0"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -990,7 +990,7 @@
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                            </StackPanel>
+                            </DockPanel>
                         </Border>
 
                         <!-- Recommendations -->

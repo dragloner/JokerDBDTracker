@@ -1,0 +1,199 @@
+.psi {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  z-index: 20;
+  overflow: hidden;
+  background: #050b15;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(22px, 5vh, 65px) 6vw;
+  animation: enter 0.6s ease-out;
+}
+.psiSky,
+.psi:after,
+.mist,
+.dust {
+  position: absolute;
+  inset: -14px;
+  z-index: -3;
+  pointer-events: none;
+}
+.psiSky {
+  background: url('../../Assets/Intro/psi-joker-zone.png') right center/cover;
+  filter: hue-rotate(141deg) saturate(1.25) contrast(1.05);
+  transform: translate(var(--x, 0), var(--y, 0));
+  transition: transform 1.2s cubic-bezier(0.18, 0.75, 0.25, 1);
+}
+.psi:after {
+  content: '';
+  z-index: -2;
+  background:
+    linear-gradient(90deg, #030912fa, #041022d6 26%, #07142a4d 57%, transparent 84%),
+    linear-gradient(0deg, #020817da, transparent 30%, transparent 82%, #02091580);
+}
+.mist {
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 60% 83%, #66d4ff30, transparent 46%),
+    radial-gradient(ellipse at 30% 27%, #096ebb24, transparent 42%);
+  animation: fog 12s ease-in-out infinite alternate;
+}
+@keyframes fog {
+  from {
+    transform: translateX(-11%);
+    opacity: 0.4;
+  }
+  to {
+    transform: translateX(10%);
+    opacity: 1;
+  }
+}
+.dust {
+  z-index: -1;
+}
+.dust i {
+  position: absolute;
+  border-radius: 50%;
+  width: 2px;
+  height: 2px;
+  background: #a6eaff;
+  box-shadow: 0 0 7px 1px #37baff88;
+  animation: drift linear infinite;
+}
+@keyframes drift {
+  0% {
+    opacity: 0;
+    transform: translateY(60px);
+  }
+  40% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(30px, -135px);
+  }
+}
+.psiTop,
+.psiBottom,
+.signal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.psiTop > svg {
+  width: 32px;
+  height: 32px;
+  color: #75d8ff;
+  filter: drop-shadow(0 0 12px #38bbff);
+}
+.psiTop strong {
+  font-size: 20px;
+  letter-spacing: -0.04em;
+}
+.psiTop strong span {
+  color: #56c7ff;
+}
+.psiTop button {
+  background: #0917289e;
+  color: #dbf4ff;
+  border: 1px solid #9edbff35;
+  border-radius: 30px;
+  font-size: 13px;
+  padding: 8px 17px;
+}
+.psiCopy {
+  margin-left: 2vw;
+  animation: arrive 1s cubic-bezier(0.25, 0.8, 0.2, 1);
+}
+.signal,
+.psiBottom {
+  font:
+    600 clamp(10px, 0.8vw, 14px) 'Consolas',
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: #93dfff;
+}
+.psi h1 {
+  font-size: min(14vh, 10vw);
+  letter-spacing: 0.025em;
+  line-height: 0.96;
+  font-weight: 300;
+  margin: 3.4vh 0;
+}
+.psi h1 span {
+  display: block;
+  font-weight: 850;
+  font-size: 1.35em;
+  letter-spacing: -0.045em;
+  margin-left: -0.055em;
+  background: linear-gradient(165deg, #daf7ff 3%, #67d3ff 57%, #118afc 94%);
+  background-clip: text;
+  color: transparent;
+  width: fit-content;
+  filter: drop-shadow(0 5px 35px #0e91f040);
+}
+.phrase {
+  font-size: clamp(17px, 1.52vw, 28px);
+  font-weight: 550;
+  animation: arrive 0.65s ease-out;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.psiCopy p {
+  padding: 7px 0 4vh;
+  font-size: clamp(13px, 1vw, 18px);
+}
+.psiEnter {
+  font-size: clamp(15px, 1.16vw, 22px);
+  background: linear-gradient(110deg, #a4eaff, #50c1ff);
+  color: #071930;
+  border-radius: 14px;
+  min-height: clamp(44px, 6.6vh, 72px);
+  padding: 0 2em;
+  gap: 28px;
+  box-shadow:
+    0 6px 40px #2ca6f844,
+    inset 0 1px #fff9;
+}
+.psiEnter:hover:enabled {
+  color: #00142c;
+  filter: brightness(1.13);
+}
+.psiEnter svg {
+  transition: transform 0.25s;
+}
+.psiEnter:hover svg {
+  transform: translateX(6px);
+}
+.psi kbd {
+  margin-left: 18px;
+  color: #a8bed6;
+}
+.psiBottom {
+  color: #98b3ce;
+  letter-spacing: 0.11em;
+}
+.psiBottom div {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, #6fdcff70, #7eadff1c);
+  margin: 0 15px;
+}
+.psi.depart {
+  animation: depart 0.78s ease-in forwards;
+  pointer-events: none;
+}
+@keyframes depart {
+  to {
+    opacity: 0;
+    transform: scale(1.05);
+    filter: brightness(1.85);
+  }
+}

@@ -219,9 +219,10 @@ namespace JokerDBDTracker
                 : state.IsCompleted
                     ? T("Задание выполнено - нажмите \"Забрать XP\"", "Quest completed - click \"Claim XP\"")
                     : T("В процессе выполнения", "In progress");
+            var awardedXp = (int)Math.Round(state.RewardXp * QuestRewardXpMultiplier);
             var rewardText = state.IsRewardClaimed
-                ? T($"Награда получена: +{state.RewardXp} XP", $"Reward claimed: +{state.RewardXp} XP")
-                : T($"Награда: +{state.RewardXp} XP", $"Reward: +{state.RewardXp} XP");
+                ? T($"Награда получена: +{awardedXp} XP", $"Reward claimed: +{awardedXp} XP")
+                : T($"Награда: +{awardedXp} XP", $"Reward: +{awardedXp} XP");
             var claimEnabled = state.IsCompleted && !state.IsRewardClaimed;
             var claimButtonText = state.IsRewardClaimed
                 ? T("Получено", "Claimed")

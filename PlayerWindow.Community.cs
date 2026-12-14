@@ -1061,7 +1061,12 @@ namespace JokerDBDTracker
         private void SetCommunityDockOpen(PlayerCommunityDockKind kind, bool isOpen)
         {
             if (!isOpen && (kind == PlayerCommunityDockKind.Chat ? WorkspaceChatTab.IsSelected : WorkspaceCommentsTab.IsSelected))
+            {
                 EffectsWorkspaceTabs.SelectedItem = EffectsWorkspaceEffectsTab;
+#if TRACKER_ENGINE
+                if (_effectsPanelExpanded) ToggleEffectsPanelStateCore();
+#endif
+            }
             if (kind == PlayerCommunityDockKind.Chat)
             {
                 _isCommunityChatOpen = isOpen;

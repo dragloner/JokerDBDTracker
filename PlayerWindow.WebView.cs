@@ -49,6 +49,9 @@ namespace JokerDBDTracker
                     PlayerSfxSpamToggle.IsChecked = _appSettings.SoundSpamMode;
                 }
                 ApplyPlayerLocalization();
+#if TRACKER_ENGINE
+                ConfigureEmbeddedToolbar();
+#endif
                 ApplyCommunityDockLayout();
                 UpdateDynamicBindHints();
                 RegisterGlobalHotkeys();
@@ -80,11 +83,15 @@ namespace JokerDBDTracker
                     Player.ZoomFactor = 1.0;
                     await Player.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
                         BuildEarlyKioskBootstrapScript(_video.VideoId));
+                    if (_isPlayerClosing) return;
                     await Player.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
                         BuildSeekBridgeScript());
+                    if (_isPlayerClosing) return;
                     await Player.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(BuildWebInputStateBridgeScript());
+                    if (_isPlayerClosing) return;
                     await Player.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
                         BuildMediaDiagnosticsScript());
+                    if (_isPlayerClosing) return;
                     Player.CoreWebView2.ContainsFullScreenElementChanged += CoreWebView2_ContainsFullScreenElementChanged;
                     Player.CoreWebView2.NavigationStarting += CoreWebView2_NavigationStarting;
                     Player.CoreWebView2.NewWindowRequested += CoreWebView2_NewWindowRequested;
@@ -97,7 +104,13 @@ namespace JokerDBDTracker
                 }
                 catch (Exception ex)
                 {
+                    if (_isPlayerClosing) return;
                     DiagnosticsService.LogException("PlayerWindow_Loaded.WebViewInit", ex);
+#if TRACKER_ENGINE
+                    DesktopEngine.Signal("failed");
+                    Close();
+                    return;
+#else
                     _isPlayerNavigationInProgress = false;
                     _isPlayerRuntimeReady = false;
                     SetPlayerInteractionsEnabled(false);
@@ -106,11 +119,16 @@ namespace JokerDBDTracker
                         PT("Ошибка плеера", "Player error"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Error);
+#endif
                 }
             }
             catch (Exception ex)
             {
+                if (_isPlayerClosing) return;
                 DiagnosticsService.LogException("PlayerWindow_Loaded", ex);
+#if TRACKER_ENGINE
+                DesktopEngine.Signal("failed");
+#else
                 var logInfo = DiagnosticsService.IsEnabled()
                     ? $"{PT("Лог ошибок:", "Error log:")} {DiagnosticsService.GetLogFilePath()}"
                     : PT("Логирование отключено в настройках.", "Logging is disabled in Settings.");
@@ -120,6 +138,7 @@ namespace JokerDBDTracker
                     PT("Ошибка плеера", "Player error"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
+#endif
                 Close();
             }
         }
@@ -161,7 +180,7 @@ namespace JokerDBDTracker
             }
 
             if (e.NavigationId != _activeNavigationId) return;
-            DiagnosticsService.LogInfo("Player.Navigation", $"Completed: success={e.IsSuccess}, status={e.WebErrorStatus}.");
+            DiagnosticsService.LogInfo("Player.Navigation", $"Completed: success={e.IsSuccess}, status={e.WebErrorStatus}, HTTP={e.HttpStatusCode}.");
             var navigationVersion = _playerNavigationVersion;
 
             // Login redirects may have e.IsSuccess = false; we never want to recover to a URL here.
@@ -172,8 +191,10 @@ namespace JokerDBDTracker
                 if (_navigationCompletedFailureCount <= 2)
                 {
                     SetPlayerLoadingOverlay(visible: true, PT("Повторная попытка загрузки плеера...", "Retrying player load..."));
-                    _ = RecoverLockedVideoAsync();
-                    // Keep _isPlayerNavigationInProgress = true; RecoverLockedVideoAsync will re-navigate.
+                    // Fast network failures can arrive before the previous recovery releases its guard.
+                    await Task.Delay(TimeSpan.FromMilliseconds(450 * _navigationCompletedFailureCount));
+                    if (!_isPlayerClosing && navigationVersion == _playerNavigationVersion)
+                        await RecoverLockedVideoAsync();
                     return;
                 }
 
@@ -586,7 +607,7 @@ namespace JokerDBDTracker
 
         private async Task RecoverLockedVideoAsync()
         {
-            if (Player.CoreWebView2 is null || _isRecoveringBlockedNavigation || _isPlayerClosing)
+            if (_isPlayerClosing || _isRecoveringBlockedNavigation || Player.CoreWebView2 is null)
             {
                 return;
             }

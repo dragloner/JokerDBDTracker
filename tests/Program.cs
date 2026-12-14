@@ -382,20 +382,71 @@ await Test("The player can be hosted inside the main WPF window", async () =>
     {
         try
         {
-            var app = new App();
-            app.InitializeComponent();
-            var shell = new MainWindow();
+            var app = new System.Windows.Application();
+            var shell = new MainWindow { Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
+            var loaded = typeof(MainWindow).GetMethod("MainWindow_Loaded", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            shell.Loaded -= (System.Windows.RoutedEventHandler)loaded.CreateDelegate(typeof(System.Windows.RoutedEventHandler), shell);
+            shell.WindowState = System.Windows.WindowState.Normal;
+            shell.Width = 1220;
+            shell.Height = 640;
+            shell.Show();
+            var rootView = (System.Windows.FrameworkElement)shell.Content;
+            ((System.Windows.FrameworkElement)shell.FindName("PsiIntro")).Visibility = System.Windows.Visibility.Collapsed;
+            ((System.Windows.FrameworkElement)shell.FindName("LoadingOverlay")).Visibility = System.Windows.Visibility.Collapsed;
+            ((System.Windows.FrameworkElement)shell.FindName("ContinueWatchingSection")).Visibility = System.Windows.Visibility.Visible;
+            var history = (System.Windows.Controls.ListBox)shell.FindName("ContinueWatchingList");
+            history.ItemsSource = Enumerable.Range(1, 12).Select(i => new YouTubeVideo
+            {
+                VideoId = $"fixture{i}",
+                Title = $"Тестовый стрим с длинным названием {i}",
+                LastPlaybackSeconds = 135
+            }).ToList();
+            var compactSize = new System.Windows.Size(1220, 640);
+            rootView.LayoutTransform = new System.Windows.Media.ScaleTransform(1.35, 1.35);
+            rootView.Measure(compactSize);
+            rootView.Arrange(new System.Windows.Rect(compactSize));
+            history.ApplyTemplate();
+            shell.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            T? FindVisual<T>(System.Windows.DependencyObject element) where T : System.Windows.DependencyObject
+            {
+                if (element is T match) return match;
+                for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(element); i++)
+                {
+                    var found = FindVisual<T>(System.Windows.Media.VisualTreeHelper.GetChild(element, i));
+                    if (found is not null) return found;
+                }
+                return null;
+            }
+            var scroller = FindVisual<System.Windows.Controls.ScrollViewer>(history)
+                ?? throw new Exception("History ScrollViewer is missing.");
+            var nav = (System.Windows.FrameworkElement)shell.FindName("LibraryNavigation");
+            foreach (var name in new[] { "HomeNavButton", "CatalogNavButton", "FavoritesNavButton", "ProfileNavButton", "SettingsNavButton", "ReloadCatalogButton" })
+            {
+                var button = (System.Windows.FrameworkElement)shell.FindName(name);
+                var bottomRight = button.TranslatePoint(new System.Windows.Point(button.ActualWidth, button.ActualHeight), nav);
+                Check(bottomRight.X <= nav.ActualWidth && bottomRight.Y <= nav.ActualHeight, $"Navigation clips {name} at 135%.");
+            }
+            var sizes = string.Join(", ", new[] { "LibraryWorkspace", "LibraryNavigation", "HeroLayout", "RecommendationsPanel", "ContinueWatchingSection" }.Select(n => { var e = (System.Windows.FrameworkElement)shell.FindName(n); return $"{n}={e.ActualWidth}x{e.ActualHeight}/{e.Visibility}"; }));
+            Check(scroller.ScrollableHeight > 0, $"History is not scrollable at 135%: viewport {scroller.ViewportHeight}, extent {scroller.ExtentHeight}, list {history.ActualHeight}, root {rootView.ActualHeight}, {sizes}");
+            scroller.ScrollToEnd();
+            shell.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Check(scroller.VerticalOffset > 0, "Could not reach older streams");
+            rootView.LayoutTransform = System.Windows.Media.Transform.Identity;
             var workspace = (System.Windows.Controls.ContentControl)shell.FindName("PlayerWorkspace");
             var player = (PlayerWindow)Activator.CreateInstance(typeof(PlayerWindow),
                 BindingFlags.Instance | BindingFlags.NonPublic, null,
                 [shell, new YouTubeVideo { VideoId = "abcdefghijk", Title = "Layout fixture" }, 0, null], null)!;
             workspace.Content = player;
             workspace.Visibility = System.Windows.Visibility.Visible;
-            var rootView = (System.Windows.FrameworkElement)shell.Content;
             rootView.Measure(new System.Windows.Size(1366, 768));
             rootView.Arrange(new System.Windows.Rect(0, 0, 1366, 768));
             Check(player.ActualWidth > 1000, $"Player width: {player.ActualWidth}. Workspace width: {workspace.ActualWidth}.");
             Check(player.FindName("Player") is not null, "Embedded WebView is missing");
+            var tabs = (System.Windows.Controls.TabControl)player.FindName("EffectsWorkspaceTabs");
+            tabs.ApplyTemplate();
+            Check(tabs.Items.Count >= 6 && tabs.Items.Cast<System.Windows.Controls.TabItem>().Where(tab =>
+                tab.Visibility == System.Windows.Visibility.Visible).All(tab => tab.ActualWidth > 0),
+                "Workspace headers are missing from the player layout");
             workspace.Content = null;
             shell.Close();
             completed.SetResult();
