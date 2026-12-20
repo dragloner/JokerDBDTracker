@@ -17,8 +17,21 @@ internal static class DesktopEngine
     }
 
     [STAThread]
-    public static int Main()
+    public static int Main(string[] args)
     {
+        if (args is ["--check-update"])
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            try
+            {
+                var info = new GitHubUpdateService().CheckForUpdateAsync("dragloner","JokerDBDTracker",
+                    new Version(1,5,1),timeout.Token).GetAwaiter().GetResult();
+                if (!info.IsCheckSuccessful) return 1;
+                if (info.IsUpdateAvailable) Console.Write(info.LatestVersionText);
+                return 0;
+            }
+            catch { return 1; }
+        }
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("JOKERDBD_DATA_ROOT"))) return 2;
         Console.InputEncoding = Console.OutputEncoding = new System.Text.UTF8Encoding(false);
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Environment.GetEnvironmentVariable("JOKERDBD_DATA_ROOT")!)).ToUpperInvariant();
@@ -50,9 +63,10 @@ internal static class DesktopEngine
     {
         var service = new AppSettingsService();
         var settings = await service.LoadAsync();
+        var previousAutoStart = settings.AutoStartEnabled;
         var fields = typeof(AppSettingsData).GetProperties().Where(p => p.Name.EndsWith("Bind", StringComparison.Ordinal)
             || p.Name is "Language" or "UiScale" or "LoggingEnabled" or "FullscreenBehavior" or "SoundSpamMode"
-                or "ApplyEqToSoundEffects" or "AnimationsEnabled" or "IntroSoundEnabled").ToDictionary(p => p.Name);
+                or "ApplyEqToSoundEffects" or "AnimationsEnabled" or "IntroSoundEnabled" or "AutoStartEnabled" or "AutoCheckUpdates").ToDictionary(p => p.Name);
         var culture = System.Globalization.CultureInfo.InvariantCulture;
         if (changes != null)
         {
@@ -76,7 +90,15 @@ internal static class DesktopEngine
             foreach (var field in fields.Values.Where(p => p.Name.EndsWith("Bind")))
                 if (!keys.Add(KeyBindingRules.Canonical(Enum.Parse<System.Windows.Input.Key>((string)field.GetValue(settings)!))))
                     throw new InvalidDataException("Duplicate binding");
-            await service.SaveAsync(settings);
+            var changed = previousAutoStart != settings.AutoStartEnabled;
+            if (changed && !MainWindow.EnsureAutoStartState(settings.AutoStartEnabled))
+                throw new IOException("Windows startup could not be changed");
+            try { await service.SaveAsync(settings); }
+            catch
+            {
+                if (changed) MainWindow.EnsureAutoStartState(previousAutoStart);
+                throw;
+            }
         }
         return new { options = fields.ToDictionary(k => k.Key, k => Convert.ToString(k.Value.GetValue(settings), culture)) };
     }
@@ -86,11 +108,16 @@ internal static class DesktopEngine
         var streams = new YouTubeStreamsService();
         var historyService = new WatchHistoryService();
         var moments = new TimecodeService();
-        var catalog = await streams.ReadCachedCatalogAsync();
-        var history = await historyService.LoadAsync();
+        // The companion reads its own catalog and history. Avoid a second read
+        // before opening video and start WebView2 while WPF builds the controls.
+        var playing = request.Action is "play" or "queue";
+        if (playing) _ = PlayerWindow.SharedBrowserAsync();
+        var catalog = playing ? null : await streams.ReadCachedCatalogAsync();
+        var history = playing ? new WatchHistoryData() : await historyService.LoadAsync();
         var queue = request.Queue;
         var incomplete = false;
         object? details = null;
+        string? log = null;
         switch (request.Action)
         {
             case "snapshot": break;
@@ -114,6 +141,24 @@ internal static class DesktopEngine
                 if (!history.FavoriteVideoIds.Add(request.Id)) history.FavoriteVideoIds.Remove(request.Id);
                 await historyService.SaveAsync(history);
                 break;
+            case "logs": case "clearlogs":
+                var logFile = DiagnosticsService.GetLogFilePath();
+                if (request.Action == "clearlogs")
+                {
+                    File.Delete(logFile);
+                    File.Delete(logFile + ".old");
+                    DiagnosticsService.ClearInMemoryLog();
+                }
+                log = File.Exists(logFile) ? string.Join(Environment.NewLine,File.ReadLines(logFile).TakeLast(200)) : "";
+                goto case "settings";
+            case "clearcache":
+                using (var view = new Microsoft.Web.WebView2.Wpf.WebView2())
+                {
+                    await view.EnsureCoreWebView2Async(await PlayerWindow.SharedBrowserAsync());
+                    await view.CoreWebView2.Profile.ClearBrowsingDataAsync(
+                        Microsoft.Web.WebView2.Core.CoreWebView2BrowsingDataKinds.DiskCache);
+                }
+                goto case "settings";
             case "settings":
                 details = await SettingsAsync(request.Options);
                 break;
@@ -129,8 +174,8 @@ internal static class DesktopEngine
                 break;
             default: throw new InvalidDataException();
         }
-        bool introSound = false;
-        try { introSound = (await new AppSettingsService().LoadAsync()).IntroSoundEnabled; }
+        AppSettingsData preferences = new();
+        try { preferences = await new AppSettingsService().LoadAsync(); }
         catch (Exception ex) { DiagnosticsService.LogException("Intro.Settings",ex); }
         var videos = catalog?.Videos.Select(v => new {
             id = v.VideoId, title = v.Title, date = v.PublishedAtText,
@@ -139,7 +184,10 @@ internal static class DesktopEngine
             viewed = history.LastWatchedByVideoId.TryGetValue(v.VideoId, out var date) ? date.ToUniversalTime().Ticks / 10000 : 0L
         }).ToArray();
         return new {
-            videos = videos ?? [], incomplete, queue, introSound, details,
+            videos = videos ?? [], incomplete, queue, details, log,
+            introSound = preferences.IntroSoundEnabled, uiScale = preferences.UiScale,
+            language = preferences.Language, autoCheck = preferences.AutoCheckUpdates,
+            claims = history.ClaimedQuestCount, effectSessions = history.EffectSessionsAny,
             xp = history.TotalXp, prestige = history.Prestige,
             days = history.WatchedDays.Count, achievements = history.Achievements.Count,
             watched = history.WatchedSecondsByDay.Values.Sum(x => (long)x),

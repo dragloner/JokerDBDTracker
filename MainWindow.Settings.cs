@@ -57,7 +57,9 @@ namespace JokerDBDTracker
             ApplyUiScale(_appSettings.UiScale);
             UiAnimation.SetIsEnabled(this, _appSettings.AnimationsEnabled && SystemParameters.ClientAreaAnimation);
             DiagnosticsService.SetEnabled(_appSettings.LoggingEnabled);
+#if !TRACKER_ENGINE
             EnsureAutoStartState(_appSettings.AutoStartEnabled);
+#endif
         }
 
         private void ApplySettingsToControls()
@@ -149,7 +151,7 @@ namespace JokerDBDTracker
             _uiScaleTransform.ScaleY = normalizedScale;
         }
 
-        private static bool EnsureAutoStartState(bool enabled)
+        internal static bool EnsureAutoStartState(bool enabled)
         {
             try
             {
@@ -165,7 +167,12 @@ namespace JokerDBDTracker
                     return runKey.GetValue(AutoStartValueName) is null;
                 }
 
+#if TRACKER_ENGINE
+                var executablePath = Environment.GetEnvironmentVariable("TRACKER_LAUNCHER");
+                if (!File.Exists(executablePath) || !Path.IsPathFullyQualified(executablePath)) return false;
+#else
                 var executablePath = Environment.ProcessPath;
+#endif
                 if (string.IsNullOrWhiteSpace(executablePath))
                 {
                     return false;

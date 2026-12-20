@@ -2340,43 +2340,11 @@ namespace JokerDBDTracker
 
         }
 
-        private async void ResetEffectsButton_Click(object sender, RoutedEventArgs e)
+        private void ResetEffectsButton_Click(object sender, RoutedEventArgs e)
         {
             StopAllSoundEffects();
-            _suppressEffectUiEvents = true;
-            try
-            {
-                foreach (var effect in new[]
-                         {
-                             Fx1, Fx2, Fx3, Fx4, Fx5,
-                             Fx6, Fx7, Fx8, Fx9, Fx10,
-                             Fx11, Fx12, Fx13, Fx14, Fx15
-                         })
-                {
-                    effect.IsChecked = false;
-                }
-
-                ContrastStrengthSlider.Value = 0;
-                DarknessStrengthSlider.Value = 0;
-                SaturationStrengthSlider.Value = 0;
-                HueShiftStrengthSlider.Value = 0;
-                BlurStrengthSlider.Value = 0;
-                FisheyeStrengthSlider.Value = 0;
-                _fisheyeCenterX = 0.5;
-                _fisheyeCenterY = 0.5;
-                UpdateFisheyeCenterPadVisual();
-                VhsStrengthSlider.Value = 0;
-                ShakeStrengthSlider.Value = 0;
-                JpegDamageStrengthSlider.Value = 0.4;
-                ColdToneStrengthSlider.Value = 0;
-                ResetAudioControls();
-                UpdateStrengthSlidersEnabledState();
-                UpdateEffectDetailsVisibility(animate: false);
-
-            }
-            finally { _suppressEffectUiEvents = false; }
-            _effectsApplyTimer.Stop();
-            await ApplyEffectsSafelyAsync(force: true);
+            ApplyEffectSettingsToControls(CreateDefaultPreset(), presetKey: string.Empty, animateDetails: false);
+            UpdatePresetStatusText(PT("Эффекты и звук сброшены.", "Effects and audio reset."));
         }
 
         private void ResetAudioFxButton_Click(object sender, RoutedEventArgs e)
@@ -2494,6 +2462,7 @@ namespace JokerDBDTracker
             _isTogglingEffectsPanel = true;
             try
             {
+#if !TRACKER_ENGINE
                 if (_isPlayerElementFullScreen)
                 {
                     await ExitEmbeddedPlayerFullscreenAsync();
@@ -2503,10 +2472,10 @@ namespace JokerDBDTracker
                     }
                 }
 
-#if TRACKER_ENGINE
-                DesktopEngine.Signal("effects");
-#else
                 ToggleEffectsPanelStateCore();
+#else
+                DesktopEngine.Signal("effects");
+                await Task.CompletedTask;
 #endif
             }
             finally

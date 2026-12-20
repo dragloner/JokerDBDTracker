@@ -1,3 +1,4 @@
+import { Language, translate, useText } from './language'
 import { ProgressView, SettingsView, type Options } from './Details'
 import './details.css'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -38,6 +39,7 @@ import {
   clock,
   matching,
   ordered,
+  orderedBy,
   resume,
   loadQueue,
   type Library,
@@ -48,6 +50,7 @@ import {
 import PsiIntro from './PsiIntro'
 import './theme.css'
 import './obsidian.css'
+import './player.css'
 import { Stage, control, type Dock } from './Stage'
 const menus: [Page, string, LucideIcon][] = [
   ['home', 'Главная', House],
@@ -75,6 +78,7 @@ function save(key: string, value: string) {
   return true
 }
 function Rail({ title, children, more }: { title: string; children: ReactNode; more?: () => void }) {
+  const tr = useText()
   const rail = useRef<HTMLDivElement>(null)
   const [edges, set] = useState([true, false])
   function update() {
@@ -104,7 +108,7 @@ function Rail({ title, children, more }: { title: string; children: ReactNode; m
         <h2>{title}</h2>
         {more && (
           <button className="link" onClick={more}>
-            Все <ChevronRight />
+            {tr('Все')} <ChevronRight />
           </button>
         )}
         <span className="grow" />
@@ -113,7 +117,7 @@ function Rail({ title, children, more }: { title: string; children: ReactNode; m
             key={dir}
             className="arrow"
             disabled={edges[i]}
-            aria-label={i ? 'Вперёд' : 'Назад'}
+            aria-label={tr(i ? 'Вперёд' : 'Назад')}
             onClick={() =>
               rail.current!.scrollBy({
                 left: dir * rail.current!.clientWidth * 0.85,
@@ -133,6 +137,11 @@ function Rail({ title, children, more }: { title: string; children: ReactNode; m
 }
 function App() {
   const [data, setData] = useState<Library>()
+  const language = data?.language ?? 'ru'
+  const tr = (text: string) => translate(language, text)
+  useEffect(() => {
+    document.documentElement.lang = language
+  }, [language])
   const [intro, showIntro] = useState(true)
   const [sound, setSound] = useState(preference('psiSound'))
   const soundOn = sound ? sound === 'on' : !!data?.introSound
@@ -146,6 +155,44 @@ function App() {
   const [busy, setBusy] = useState<Action>()
   const [error, setError] = useState('')
   const [query, search] = useState('')
+  const [sort, setSort] = useState(preference('order', 'Канал'))
+  const [momentQuery, setMomentQuery] = useState('')
+  const [checking, checkingNow] = useState(false)
+  const [versionStatus, showVersion] = useState('')
+  const [confirm, confirmAction] = useState('')
+  const once = useRef(false)
+  const checkVersion = useCallback(async (automatic = false) => {
+    checkingNow(true)
+    try {
+      const latest = await invoke<string>('check_update')
+      showVersion(latest ? 'Доступна версия ' + latest : automatic ? '' : 'Установлена последняя версия')
+    } catch {
+      if (!automatic) showVersion('Не удалось проверить обновления')
+    } finally {
+      checkingNow(false)
+    }
+  }, [])
+  useEffect(() => {
+    if (!data?.autoCheck || once.current) return
+    const handle = setTimeout(() => {
+      once.current = true
+      void checkVersion(true)
+    }, 2500)
+    return () => clearTimeout(handle)
+  }, [data?.autoCheck, checkVersion])
+  useEffect(() => {
+    const applyScale = () => {
+      const scale = Math.min(
+        data?.uiScale || 1,
+        Math.max(1, window.innerWidth / 760),
+        Math.max(1, window.innerHeight / 520),
+      )
+      document.documentElement.style.setProperty('--ui-scale', String(scale))
+    }
+    applyScale()
+    window.addEventListener('resize', applyScale)
+    return () => window.removeEventListener('resize', applyScale)
+  }, [data?.uiScale])
   const [filter, setFilter] = useState('Все')
   const [compact, collapse] = useState(preference('compact') === 'yes')
   const [list, setList] = useState(preference('layout') === 'list')
@@ -180,9 +227,26 @@ function App() {
         void control('stop').catch(() => {})
         return
       }
+      if (['effects', 'chat', 'comments'].includes(signal) || signal.startsWith('capture:')) {
+        void control('expand').catch((e) => setError(String(e)))
+      }
       setDock((old) => {
         if (!old) return old
-        if (signal === 'effects') return { ...old, toggle: (old.toggle ?? 0) + 1 }
+        if (signal.startsWith('capture:'))
+          return {
+            ...old,
+            mini: false,
+            action: 'Моменты',
+            capture: Number(signal.slice(8)),
+            toggle: (old.toggle ?? 0) + 1,
+          }
+        if (['effects', 'chat', 'comments'].includes(signal))
+          return {
+            ...old,
+            mini: false,
+            action: signal === 'chat' ? 'Чат' : signal === 'comments' ? 'Комментарии' : 'togglePanel',
+            toggle: (old.toggle ?? 0) + 1,
+          }
         if (signal.startsWith('playing:')) return { ...old, id: signal.slice(8), ready: true }
         return { ...old, full: signal !== 'restore' }
       })
@@ -194,13 +258,14 @@ function App() {
   async function run(Action: Action, Id?: string, Seconds?: number, Options?: Options, Claim?: string) {
     if (pending.current) {
       if (!dock || closing.current) return
-      if (viewing && Action === 'play' && Id && Seconds === undefined) {
+      if (viewing && Action === 'play' && Id) {
         minimize(false)
-        if (dock.id === Id) return
+        if (dock.id === Id && Seconds === undefined) return
         if (!dock.ready) return
         setDock((old) => old && { ...old, id: Id, ready: false, mini: false })
         try {
-          if (!(await control('switch', { id: Id }))) throw new Error('Плеер завершил работу.')
+          if (!(await control('switch', { id: Id, seconds: Seconds })))
+            throw new Error('Плеер завершил работу.')
         } catch (e) {
           setError(String(e))
           stop()
@@ -238,6 +303,8 @@ function App() {
       })
       setData(next)
       if (Options) setNotice('Параметры сохранены')
+      if (Action === 'clearcache') setNotice('Кэш видео очищен. Профиль входа сохранён.')
+      if (Action === 'clearlogs') setNotice('Журнал очищен')
       if (Claim && next.details && 'claimed' in next.details)
         setNotice(
           next.details.claimed
@@ -265,9 +332,11 @@ function App() {
   }, [motion])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return
       if (e.ctrlKey && e.code === 'KeyK') {
         e.preventDefault()
-        input.current?.focus()
+        if (input.current?.offsetWidth) input.current.focus()
+        else document.querySelector<HTMLInputElement>('.playlist input')?.focus()
       }
       if (e.key === 'Escape') {
         search('')
@@ -284,6 +353,7 @@ function App() {
     browse()
     if (!query) positions.current[page] = screen.current?.scrollTop
     setPage(p)
+    confirmAction('')
     setNotice('')
     search('')
     requestAnimationFrame(() => screen.current?.scrollTo(0, positions.current[p] ?? 0))
@@ -303,7 +373,12 @@ function App() {
   const hero = videos.find((v) => v.id === pick) ?? recent[0] ?? videos[0]
   const waiting = ordered(queue, videos)
   const searching = !!query.trim()
-  const items = searching
+  const favoriteResume = history.find((v) => v.favorite && v.seconds > 0)
+  const moments = (data?.moments ?? []).filter((m) =>
+    matching(m.label + ' ' + m.title + ' ' + clock(m.seconds), momentQuery),
+  )
+  const playable = moments.filter((m) => numbers.has(m.id))
+  const pool = searching
     ? videos.filter((v) => matching(v.title, query))
     : page === 'queue'
       ? waiting
@@ -316,12 +391,13 @@ function App() {
             : filter === 'Новые'
               ? videos.filter((v) => !v.viewed && !v.seconds)
               : videos
+  const items = !searching && page === 'library' ? orderedBy(pool, sort) : pool
   function actions(v: Video) {
     const queued = queue.includes(v.id)
     return (
       <>
         <button
-          title={v.favorite ? 'Удалить из избранного' : 'В избранное'}
+          title={tr(v.favorite ? 'Удалить из избранного' : 'В избранное')}
           aria-pressed={v.favorite}
           disabled={!!busy}
           onClick={() => run('favorite', v.id)}
@@ -329,7 +405,7 @@ function App() {
           <Star fill={v.favorite ? 'currentColor' : 'none'} />
         </button>
         <button
-          title={queued ? 'Убрать из очереди' : 'В очередь'}
+          title={tr(queued ? 'Убрать из очереди' : 'В очередь')}
           aria-pressed={queued}
           disabled={busy === 'queue'}
           onClick={() => changeQueue(queued ? queue.filter((id) => id !== v.id) : [...queue, v.id])}
@@ -363,14 +439,14 @@ function App() {
           </span>
           <span className="caption">
             <strong>{v.title}</strong>
-            <em>{v.seconds > 0 ? 'Продолжить с ' + clock(v.seconds) : v.date || 'JokerDBD'}</em>
+            <em>{v.seconds > 0 ? tr('Продолжить с ') + clock(v.seconds) : v.date || 'JokerDBD'}</em>
           </span>
         </button>
         <div className="actions">
           {actions(v)}
           {!searching && page === 'queue' && index > 0 && (
             <button
-              title="Переместить выше"
+              title={tr('Переместить выше')}
               onClick={() => {
                 const ids = waiting.map((x) => x.id)
                 ;[ids[index - 1], ids[index]] = [ids[index], ids[index - 1]]
@@ -388,18 +464,18 @@ function App() {
     return (
       <button
         key={id}
-        title={label}
+        title={tr(label)}
         aria-current={(!dock || dock.mini) && page === id && !searching ? 'page' : undefined}
         onClick={() => go(id)}
       >
         <Icon />
-        <span>{label}</span>
+        <span>{tr(label)}</span>
         {id === 'queue' && waiting.length > 0 && <b>{waiting.length}</b>}
       </button>
     )
   }
   return (
-    <>
+    <Language.Provider value={language}>
       {intro && (
         <PsiIntro
           count={data?.videos.length}
@@ -434,14 +510,14 @@ function App() {
           </nav>
           <footer>
             <span>Obsidian Blue</span>
-            <b>1.5</b>
+            <b>1.5.1</b>
           </footer>
         </aside>
         <div className="workspace">
           <header>
             <button
               className="collapse"
-              title="Боковая панель"
+              title={tr('Боковая панель')}
               onClick={() => {
                 collapse(!compact)
                 save('compact', compact ? 'no' : 'yes')
@@ -450,12 +526,18 @@ function App() {
               <PanelLeft />
             </button>
             <h1>
-              {dock && !dock.mini ? 'Просмотр' : searching ? 'Поиск' : menus.find((m) => m[0] === page)?.[1]}
+              {tr(
+                dock && !dock.mini
+                  ? 'Просмотр'
+                  : searching
+                    ? 'Поиск'
+                    : (menus.find((m) => m[0] === page)?.[1] ?? ''),
+              )}
             </h1>
             <label className="search">
               <Search />
               <input
-                placeholder="Найти стрим"
+                placeholder={tr('Найти стрим')}
                 ref={input}
                 value={query}
                 onChange={(e) => {
@@ -465,23 +547,30 @@ function App() {
                 }}
               />
               {query ? (
-                <button title="Очистить" onClick={() => search('')}>
+                <button title={tr('Очистить')} onClick={() => search('')}>
                   <X />
                 </button>
               ) : (
                 <kbd>Ctrl K</kbd>
               )}
             </label>
-            <button title="Обновить каталог" disabled={!!busy} onClick={() => run('refresh')}>
+            <button title={tr('Обновить каталог')} disabled={!!busy} onClick={() => run('refresh')}>
               <RefreshCw className={busy === 'refresh' ? 'spin' : ''} />
             </button>
-            <button title="Открыть профиль" className="avatar" onClick={() => go('profile')} />
+            <button title={tr('Открыть профиль')} className="avatar" onClick={() => go('profile')} />
           </header>
+          {versionStatus.startsWith('Доступна') && !viewing && page !== 'settings' && (
+            <button className="updateNote" onClick={() => go('settings')}>
+              {versionStatus.startsWith('Доступна')
+                ? versionStatus.replace('Доступна версия', tr('Доступна версия'))
+                : tr(versionStatus)}
+            </button>
+          )}
           {error && (
             <div role="alert">
-              {error}
-              <button onClick={() => run('snapshot')}>Перечитать профиль</button>
-              <button title="Закрыть" onClick={() => setError('')}>
+              {tr(error)}
+              <button onClick={() => run('snapshot')}>{tr('Перечитать профиль')}</button>
+              <button title={tr('Закрыть')} onClick={() => setError('')}>
                 <X />
               </button>
             </div>
@@ -489,11 +578,13 @@ function App() {
           {busy && !dock && (
             <div className="activity" role="status">
               <LoaderCircle className="spin" />
-              {busy === 'refresh'
-                ? 'Обновляем каталог…'
-                : busy === 'snapshot'
-                  ? 'Загружаем библиотеку…'
-                  : 'Открываем…'}
+              {tr(
+                busy === 'refresh'
+                  ? 'Обновляем каталог…'
+                  : busy === 'snapshot'
+                    ? 'Загружаем библиотеку…'
+                    : 'Открываем…',
+              )}
             </div>
           )}
           {dock && (
@@ -513,30 +604,59 @@ function App() {
                 (searching || ['library', 'favorites', 'queue', 'history'].includes(page) ? (
                   <>
                     <div className="row tools">
-                      <h2>{items.length} записей</h2>
+                      <h2>
+                        {items.length} {tr('записей')}
+                      </h2>
                       {!searching && page === 'library' && (
                         <label className="select">
                           <select
-                            aria-label="Фильтр"
+                            aria-label={tr('Фильтр')}
                             value={filter}
                             onChange={(e) => setFilter(e.target.value)}
                           >
                             {['Все', 'Начатые', 'Новые'].map((t) => (
-                              <option key={t}>{t}</option>
+                              <option key={t} value={t}>
+                                {tr(t)}
+                              </option>
                             ))}
                           </select>
                           <ChevronDown />
                         </label>
                       )}
+                      {!searching && page === 'library' && (
+                        <label className="select">
+                          <select
+                            aria-label={tr('Сортировка')}
+                            value={sort}
+                            onChange={(e) => {
+                              setSort(e.target.value)
+                              save('order', e.target.value)
+                            }}
+                          >
+                            {['Канал', 'Сначала недавние', 'Сначала ранние'].map((name) => (
+                              <option key={name} value={name}>
+                                {tr(name)}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown />
+                        </label>
+                      )}
+                      {!searching && page === 'favorites' && favoriteResume && (
+                        <button className="primary" onClick={() => run('play', favoriteResume.id)}>
+                          <Play />
+                          {tr('Продолжить')}
+                        </button>
+                      )}
                       {!searching && page === 'queue' && !!waiting.length && (
                         <button className="primary" onClick={() => run('queue')}>
                           <Play />
-                          Смотреть очередь
+                          {tr('Смотреть очередь')}
                         </button>
                       )}
                       <span className="grow" />
                       <button
-                        title="Сетка"
+                        title={tr('Сетка')}
                         aria-pressed={!list}
                         onClick={() => {
                           setList(false)
@@ -546,7 +666,7 @@ function App() {
                         <LayoutGrid />
                       </button>
                       <button
-                        title="Список"
+                        title={tr('Список')}
                         aria-pressed={list}
                         onClick={() => {
                           setList(true)
@@ -558,7 +678,9 @@ function App() {
                     </div>
                     <div className={list ? 'cards list' : 'cards'}>{items.map(card)}</div>
                     {!items.length && (
-                      <p>{searching ? 'По этому запросу ничего не найдено.' : 'Здесь пока нет записей.'}</p>
+                      <p>
+                        {tr(searching ? 'По этому запросу ничего не найдено.' : 'Здесь пока нет записей.')}
+                      </p>
                     )}
                   </>
                 ) : page === 'home' ? (
@@ -576,8 +698,8 @@ function App() {
                           <div className="meta">
                             <Clock3 />
                             {hero.seconds > 0
-                              ? 'Остановились на ' + clock(hero.seconds)
-                              : 'Смотреть с начала'}
+                              ? tr('Остановились на ') + clock(hero.seconds)
+                              : tr('Смотреть с начала')}
                           </div>
                           <div className="row">
                             <button
@@ -586,11 +708,11 @@ function App() {
                               onClick={() => run('play', hero.id)}
                             >
                               <Play fill="currentColor" />
-                              {hero.seconds > 0 ? 'Продолжить' : 'Смотреть'}
+                              {tr(hero.seconds > 0 ? 'Продолжить' : 'Смотреть')}
                             </button>
                             {actions(hero)}
                             <button
-                              title="Случайный стрим"
+                              title={tr('Случайный стрим')}
                               onClick={() =>
                                 setPick(
                                   videos[
@@ -608,15 +730,15 @@ function App() {
                         </div>
                       </div>
                       {recent.length > 0 && (
-                        <Rail title="Продолжить просмотр" more={() => go('history')}>
+                        <Rail title={tr('Продолжить просмотр')} more={() => go('history')}>
                           {recent.map(card)}
                         </Rail>
                       )}
-                      <Rail title="Недавно добавленные" more={() => go('library')}>
+                      <Rail title={tr('Недавно добавленные')} more={() => go('library')}>
                         {videos.slice(0, 12).map(card)}
                       </Rail>
                       {!!waiting.length && (
-                        <Rail title="В очереди" more={() => go('queue')}>
+                        <Rail title={tr('В очереди')} more={() => go('queue')}>
                           {waiting.map(card)}
                         </Rail>
                       )}
@@ -624,16 +746,39 @@ function App() {
                   ) : (
                     <div className="empty">
                       <Film />
-                      <h2>Загрузите каталог стримов</h2>
+                      <h2>{tr('Загрузите каталог стримов')}</h2>
                       <button className="primary" disabled={!!busy} onClick={() => run('refresh')}>
-                        Загрузить с YouTube
+                        {tr('Загрузить с YouTube')}
                       </button>
                     </div>
                   )
                 ) : page === 'moments' ? (
                   <>
-                    {!data.moments.length && <p>Сохранённые в плеере моменты появятся здесь.</p>}
-                    {data.moments.map((m, i) => (
+                    {!data.moments.length && <p>{tr('Сохранённые в плеере моменты появятся здесь.')}</p>}
+                    {!!data.moments.length && (
+                      <div className="row tools">
+                        <label className="search">
+                          <Search />
+                          <input
+                            placeholder={tr('Стрим, момент или время')}
+                            value={momentQuery}
+                            onChange={(e) => setMomentQuery(e.target.value)}
+                          />
+                        </label>
+                        <button
+                          disabled={!playable.length || (!!busy && !viewing)}
+                          onClick={() => {
+                            const m = playable[Math.floor(Math.random() * playable.length)]
+                            if (m) run('play', m.id, m.seconds)
+                          }}
+                        >
+                          <Shuffle />
+                          {tr('Случайный момент')}
+                        </button>
+                      </div>
+                    )}
+                    {!moments.length && !!data.moments.length && <p>{tr('Ничего не найдено')}</p>}
+                    {moments.map((m, i) => (
                       <button
                         className="line"
                         key={i}
@@ -642,7 +787,7 @@ function App() {
                       >
                         <Bookmark />
                         <span>
-                          {m.label || 'Момент'}
+                          {m.label || tr('Момент')}
                           <em>{m.title}</em>
                         </span>
                         <b>{clock(m.seconds)}</b>
@@ -655,13 +800,13 @@ function App() {
                     <div className="profileCover">
                       <div className="profileAvatar" />
                       <div>
-                        <span className="eyebrow">JOKERDBD • ЛИЧНЫЙ ПРОФИЛЬ</span>
+                        <span className="eyebrow">{tr('JOKERDBD • ЛИЧНЫЙ ПРОФИЛЬ')}</span>
                         <h2>{data.xp.toLocaleString('ru')} XP</h2>
                         <p>
-                          Престиж {data.prestige}{' '}
+                          {tr('Престиж')} {data.prestige}{' '}
                           {progress && (
                             <>
-                              · Уровень {progress.level} · До следующего уровня{' '}
+                              {tr('· Уровень')} {progress.level} {tr('· До следующего уровня')}{' '}
                               {progress.remaining.toLocaleString('ru')} XP
                             </>
                           )}
@@ -676,16 +821,23 @@ function App() {
                         [clock(data.watched), 'Просмотрено'],
                         [earned ?? '—', 'Достижения'],
                         [history.length, 'Открыто стримов'],
+                        [data.moments.length, 'Сохранено моментов'],
+                        [data.claims ?? 0, 'Получено наград'],
+                        [data.effectSessions ?? 0, 'Просмотров с эффектами'],
+                        [
+                          data.days ? clock(Math.round(data.watched / data.days)) : '—',
+                          'В среднем за день просмотра',
+                        ],
                       ].map(([value, label]) => (
                         <div key={label}>
                           {value}
-                          <em>{label}</em>
+                          <em>{tr(String(label))}</em>
                         </div>
                       ))}
                     </div>
                     {notice && (
                       <div className="noted" role="status">
-                        {notice}
+                        {tr(notice)}
                       </div>
                     )}
                     {progress ? (
@@ -697,7 +849,7 @@ function App() {
                       />
                     ) : viewing ? (
                       <button className="line" onClick={() => run('profile')}>
-                        Завершить просмотр и открыть достижения и награды <ArrowUpRight />
+                        {tr('Завершить просмотр и открыть достижения и награды')} <ArrowUpRight />
                       </button>
                     ) : null}
                   </>
@@ -706,10 +858,12 @@ function App() {
                     <h2>Obsidian Blue</h2>
                     <button className="line" onClick={() => showIntro(true)} disabled={!!busy}>
                       <Radio />
-                      Мир ПСИ<b>Воспроизвести интро</b>
+                      {tr('Мир ПСИ')}
+                      <b>{tr('Воспроизвести интро')}</b>
                     </button>
                     <button className="line" onClick={toggleSound}>
-                      Звук при запуске<b>{soundOn ? 'Включён' : 'Выключен'}</b>
+                      {tr('Звук при запуске')}
+                      <b>{tr(soundOn ? 'Включён' : 'Выключен')}</b>
                     </button>
                     <button
                       className="line"
@@ -720,11 +874,12 @@ function App() {
                         save('motion', val)
                       }}
                     >
-                      Анимации интерфейса<b>{motion === 'on' ? 'Включены' : 'Выключены'}</b>
+                      {tr('Анимации интерфейса')}
+                      <b>{tr(motion === 'on' ? 'Включены' : 'Выключены')}</b>
                     </button>
                     {notice && (
                       <div className="noted" role="status">
-                        {notice}
+                        {tr(notice)}
                       </div>
                     )}
                     {options ? (
@@ -735,17 +890,74 @@ function App() {
                       />
                     ) : viewing ? (
                       <button className="line" onClick={() => run('settings')}>
-                        Завершить просмотр и открыть параметры плеера <ArrowUpRight />
+                        {tr('Завершить просмотр и открыть параметры плеера')} <ArrowUpRight />
                       </button>
                     ) : null}
-                    <p>JokerDBDTracker 1.5 · Obsidian Blue</p>
+                    <section className="maintenance">
+                      <h2>JokerDBDTracker 1.5.1</h2>
+                      <div className="detailbar">
+                        <button disabled={checking} onClick={() => checkVersion()}>
+                          <RefreshCw className={checking ? 'spin' : ''} />
+                          {tr('Проверить обновления')}
+                        </button>
+                        <button disabled={!!busy} onClick={() => run('logs')}>
+                          {tr('Открыть журнал')}
+                        </button>
+                        {(['clearcache', 'clearlogs'] as const).map((a) => (
+                          <button
+                            key={a}
+                            disabled={!!busy}
+                            onClick={() => {
+                              if (confirm !== a) return confirmAction(a)
+                              confirmAction('')
+                              void run(a)
+                            }}
+                          >
+                            {tr(
+                              confirm === a
+                                ? 'Подтвердить очистку'
+                                : a === 'clearlogs'
+                                  ? 'Очистить журнал'
+                                  : 'Очистить кэш видео',
+                            )}
+                          </button>
+                        ))}
+                        {confirm && <button onClick={() => confirmAction('')}>{tr('Отмена')}</button>}
+                      </div>
+                      {versionStatus && (
+                        <p role="status">
+                          {versionStatus.startsWith('Доступна')
+                            ? versionStatus.replace('Доступна версия', tr('Доступна версия'))
+                            : tr(versionStatus)}
+                        </p>
+                      )}
+                      {typeof data.log === 'string' && (
+                        <>
+                          <pre>{data.log || tr('Журнал пуст')}</pre>
+                          {!!data.log && (
+                            <button
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(data.log ?? '')
+                                  setNotice('Журнал скопирован')
+                                } catch {
+                                  setNotice('Не удалось скопировать журнал')
+                                }
+                              }}
+                            >
+                              {tr('Копировать журнал')}
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </section>
                   </>
                 ))}
             </div>
           </main>
         </div>
       </div>
-    </>
+    </Language.Provider>
   )
 }
 createRoot(document.getElementById('root')!).render(<App />)

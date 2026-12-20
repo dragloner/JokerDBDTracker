@@ -28,8 +28,7 @@ public partial class PlayerWindow
 
     private static string BuildEarlyKioskBootstrapScript(string videoId) => $$"""
         (() => {
-            if (window !== window.top || window.__jdbdLayoutInstalled) return;
-            window.__jdbdLayoutInstalled = true;
+            if (window !== window.top || document.getElementById('jdbd-player-layout')) return;
             const apply = () => {
                 if (!{{BuildPlayerDocumentPredicate(videoId)}}) return false;
                 if (!document.getElementById('jdbd-player-layout')) {
@@ -40,7 +39,10 @@ public partial class PlayerWindow
                 }
                 return true;
             };
-            if (!apply()) {
+            // A native bootstrap after DOMContentLoaded can apply immediately even
+            // when the document-created script already scheduled a fallback poll.
+            if (!apply() && !window.__jdbdLayoutPending) {
+                window.__jdbdLayoutPending = true;
                 const timer = setInterval(() => { if (apply()) clearInterval(timer); }, 250);
             }
         })();
@@ -49,6 +51,7 @@ public partial class PlayerWindow
     private static string BuildKioskModeScript(string videoId, Key panelToggleKey, IReadOnlyCollection<Key> reservedAppKeys)
     {
         var (panelKeys, panelCodes) = BuildKeyboardEventVariants(panelToggleKey);
+        var bindings = new Dictionary<string,string>();
         var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var codes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var key in reservedAppKeys)
@@ -56,6 +59,9 @@ public partial class PlayerWindow
             var (variants, codeVariants) = BuildKeyboardEventVariants(key);
             keys.UnionWith(variants);
             codes.UnionWith(codeVariants);
+#if TRACKER_ENGINE
+            foreach (var code in codeVariants) bindings[code] = key.ToString();
+#endif
         }
         return $$"""
             (() => {
@@ -67,7 +73,9 @@ public partial class PlayerWindow
                 const panelCodes = new Set({{JsonSerializer.Serialize(panelCodes)}});
                 const reservedKeys = new Set({{JsonSerializer.Serialize(keys)}});
                 const reservedCodes = new Set({{JsonSerializer.Serialize(codes)}});
+                const bindings = {{JsonSerializer.Serialize(bindings)}};
                 const handleKey = event => {
+                    if (event.isComposing || event.defaultPrevented) return;
                     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
                         event.target?.closest?.('input, textarea, select, [contenteditable], [role="textbox"]')) return;
                     const key = (event.key || '').toUpperCase();
@@ -76,7 +84,9 @@ public partial class PlayerWindow
                     if (!panel && !timecode && !reservedKeys.has(key) && !reservedCodes.has(event.code)) return;
                     event.preventDefault();
                     event.stopImmediatePropagation();
-                    if (event.type === 'keydown' && !event.repeat && (panel || timecode)) {
+                    if (event.type === 'keydown' && !event.repeat && Object.hasOwn(bindings,event.code)) {
+                        window.chrome?.webview?.postMessage('jdbd:binding:' + bindings[event.code]);
+                    } else if (event.type === 'keydown' && !event.repeat && (panel || timecode)) {
                         window.chrome?.webview?.postMessage(panel ? 'jdbd:toggle-effects-panel' : 'jdbd:add-timecode');
                     }
                 };

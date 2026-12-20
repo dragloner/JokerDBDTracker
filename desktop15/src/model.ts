@@ -10,6 +10,12 @@ export type Moment = { id: string; label: string; seconds: number; title: string
 export type Library = {
   details?: import('./Details').Progress | { options: import('./Details').Options } | null
   introSound: boolean
+  claims?: number
+  effectSessions?: number
+  log?: string
+  uiScale?: number
+  autoCheck?: boolean
+  language?: string
   videos: Video[]
   moments: Moment[]
   queue: string[] | null
@@ -21,7 +27,17 @@ export type Library = {
   incomplete: boolean
 }
 export type Action =
-  'snapshot' | 'play' | 'refresh' | 'favorite' | 'queue' | 'settings' | 'quests' | 'profile'
+  | 'snapshot'
+  | 'play'
+  | 'refresh'
+  | 'favorite'
+  | 'queue'
+  | 'settings'
+  | 'quests'
+  | 'profile'
+  | 'logs'
+  | 'clearlogs'
+  | 'clearcache'
 export type Page = 'home' | 'library' | 'favorites' | 'history' | 'queue' | 'moments' | 'profile' | 'settings'
 export const clock = (s: number) =>
   [Math.floor(s / 3600), Math.floor(s / 60) % 60, Math.floor(s) % 60]
@@ -44,4 +60,18 @@ export function loadQueue(text: string | null): string[] {
   } catch {
     return []
   }
+}
+export function orderedBy(videos: Video[], sort: string) {
+  if (sort === 'Канал') return videos
+  const direction = sort === 'Сначала ранние' ? 1 : -1
+  return [...videos].sort((a, b) => {
+    if (!a.viewed || !b.viewed) return Number(!!b.viewed) - Number(!!a.viewed)
+    return (a.viewed - b.viewed) * direction
+  })
+}
+export function parseClock(text: string) {
+  const parts = text.trim().split(':')
+  if (parts.length > 3 || parts.some((p, i) => !/^\d+$/.test(p) || (i > 0 && +p >= 60))) return null
+  const seconds = parts.reduce((s, n) => 60 * s + Number(n), 0)
+  return Number.isSafeInteger(seconds) && seconds <= 2147483647 ? seconds : null
 }

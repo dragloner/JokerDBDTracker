@@ -220,7 +220,12 @@ namespace JokerDBDTracker
                     return;
                 }
 
+#if TRACKER_ENGINE
+                var seconds = await GetBestCurrentPlaybackSecondsAsync();
+                if (!_isPlayerClosing) DesktopEngine.Signal("capture:" + Math.Max(0, seconds));
+#else
                 await ShowTimecodePopupAsync();
+#endif
             }
             finally
             {

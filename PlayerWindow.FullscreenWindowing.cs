@@ -480,6 +480,7 @@ namespace JokerDBDTracker
                 {
                     Player.CoreWebView2.ContainsFullScreenElementChanged -= CoreWebView2_ContainsFullScreenElementChanged;
                     Player.CoreWebView2.NavigationStarting -= CoreWebView2_NavigationStarting;
+                    Player.CoreWebView2.DOMContentLoaded -= CoreWebView2_DOMContentLoaded;
                     Player.CoreWebView2.NewWindowRequested -= CoreWebView2_NewWindowRequested;
                     Player.CoreWebView2.NavigationCompleted -= CoreWebView2_NavigationCompleted;
                     Player.CoreWebView2.WebMessageReceived -= CoreWebView2_WebMessageReceived;

@@ -1,6 +1,6 @@
 {
   "productName": "JokerDBDTracker",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "identifier": "com.dragloner.jokerdbdtracker.preview",
   "build": {
     "frontendDist": "../dist",
@@ -11,7 +11,7 @@
   "app": {
     "windows": [
       {
-        "title": "JokerDBDTracker 1.5",
+        "title": "JokerDBDTracker 1.5.1",
         "width": 1340,
         "height": 840,
         "minWidth": 760,

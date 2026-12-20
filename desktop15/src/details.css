@@ -347,3 +347,27 @@ input[type='range'] {
   background: #0b121ff5;
   padding-block: 10px;
 }
+.captureRow {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.captureRow > span {
+  flex: 1;
+  min-width: 100px;
+  overflow-wrap: anywhere;
+}
+.captureRow button {
+  border: 1px solid var(--line);
+  background: #253854;
+  min-width: 38px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.captureRow button[aria-pressed='true'] {
+  outline: 2px solid var(--blue);
+}
+.captureRow select {
+  width: 50px;
+  max-width: 100%;
+  min-width: 0;
+}

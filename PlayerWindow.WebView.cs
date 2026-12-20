@@ -21,6 +21,23 @@ namespace JokerDBDTracker
     public partial class PlayerWindow : System.Windows.Controls.UserControl
     {
         private bool _canSavePlayerSettings;
+        private readonly Stopwatch startupClock = Stopwatch.StartNew();
+        private static Task<CoreWebView2Environment>? environmentTask;
+
+        // Accessed only from the companion STA. One environment for playback,
+        // stream switches and chat. Keep the existing persistent profile path.
+        internal static Task<CoreWebView2Environment> SharedBrowserAsync()
+        {
+            if (environmentTask is null or { IsFaulted: true } or { IsCanceled: true })
+                environmentTask = CreateBrowserAsync();
+            return environmentTask;
+        }
+
+        private static async Task<CoreWebView2Environment> CreateBrowserAsync()
+        {
+            var directory = await Task.Run(ResolveWebViewUserDataFolder);
+            return await CoreWebView2Environment.CreateAsync(userDataFolder: directory);
+        }
 
         private async void PlayerWindow_Loaded(object sender, RoutedEventArgs e)
         {
@@ -67,10 +84,7 @@ namespace JokerDBDTracker
 
                 try
                 {
-                    var userDataFolder = await Task.Run(ResolveWebViewUserDataFolder);
-                    var environment = await CoreWebView2Environment.CreateAsync(
-                        browserExecutableFolder: null,
-                        userDataFolder: userDataFolder);
+                    var environment = await SharedBrowserAsync();
                     _webViewEnvironment = environment;
                     if (_isPlayerClosing) return;
                     await Player.EnsureCoreWebView2Async(environment);
@@ -81,19 +95,16 @@ namespace JokerDBDTracker
                     Player.CoreWebView2.Settings.AreDevToolsEnabled = false;
                     Player.CoreWebView2.Settings.IsZoomControlEnabled = false;
                     Player.ZoomFactor = 1.0;
-                    await Player.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
-                        BuildEarlyKioskBootstrapScript(_video.VideoId));
+                    await Task.WhenAll(
+                        Player.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(BuildEarlyKioskBootstrapScript(_video.VideoId)),
+                        Player.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(BuildSeekBridgeScript()),
+                        Player.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(BuildWebInputStateBridgeScript()),
+                        Player.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(BuildMediaDiagnosticsScript()));
                     if (_isPlayerClosing) return;
-                    await Player.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
-                        BuildSeekBridgeScript());
-                    if (_isPlayerClosing) return;
-                    await Player.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(BuildWebInputStateBridgeScript());
-                    if (_isPlayerClosing) return;
-                    await Player.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
-                        BuildMediaDiagnosticsScript());
-                    if (_isPlayerClosing) return;
+                    DiagnosticsService.LogInfo("Player.Startup", $"WebView ready after {startupClock.ElapsedMilliseconds} ms");
                     Player.CoreWebView2.ContainsFullScreenElementChanged += CoreWebView2_ContainsFullScreenElementChanged;
                     Player.CoreWebView2.NavigationStarting += CoreWebView2_NavigationStarting;
+                    Player.CoreWebView2.DOMContentLoaded += CoreWebView2_DOMContentLoaded;
                     Player.CoreWebView2.NewWindowRequested += CoreWebView2_NewWindowRequested;
                     Player.CoreWebView2.NavigationCompleted += CoreWebView2_NavigationCompleted;
                     Player.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
@@ -145,15 +156,20 @@ namespace JokerDBDTracker
 
         private void CoreWebView2_NewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
         {
-            // Block opening any external windows/tabs from the embedded player.
             e.Handled = true;
+            if (e.IsUserInitiated && Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri)
+                && uri.Host is "accounts.google.com" or "myaccount.google.com" or "consent.google.com"
+                && IsAllowedPlayerNavigation(e.Uri))
+                Player.CoreWebView2?.Navigate(e.Uri);
         }
 
         private ulong _activeNavigationId;
+        private bool _bootstrapStarted;
         private void CoreWebView2_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
         {
             if (_isPlayerClosing || !IsAllowedPlayerNavigation(e.Uri)) { e.Cancel = true; return; }
             _activeNavigationId = e.NavigationId;
+            _bootstrapStarted = false;
             _isPlayerNavigationInProgress = true;
             _isPlayerRuntimeReady = false;
             unchecked
@@ -172,6 +188,13 @@ namespace JokerDBDTracker
 
         }
 
+        private async void CoreWebView2_DOMContentLoaded(object? sender, CoreWebView2DOMContentLoadedEventArgs e)
+        {
+            // Secondary resources can still be loading when the watch player is usable.
+            if (e.NavigationId == _activeNavigationId && _isOnJokerVideo)
+                await PreparePlayerDocumentAsync();
+        }
+
         private async void CoreWebView2_NavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
         {
             if (_isPlayerClosing)
@@ -181,12 +204,12 @@ namespace JokerDBDTracker
 
             if (e.NavigationId != _activeNavigationId) return;
             DiagnosticsService.LogInfo("Player.Navigation", $"Completed: success={e.IsSuccess}, status={e.WebErrorStatus}, HTTP={e.HttpStatusCode}.");
-            var navigationVersion = _playerNavigationVersion;
-
-            // Login redirects may have e.IsSuccess = false; we never want to recover to a URL here.
-
             if (!e.IsSuccess || Player.CoreWebView2 is null)
             {
+                // Invalidate any in-flight DOM probes before displaying recovery UI.
+                var navigationVersion = unchecked(++_playerNavigationVersion);
+                _bootstrapStarted = true;
+                SetPlayerSurfaceVisible(false);
                 _navigationCompletedFailureCount++;
                 if (_navigationCompletedFailureCount <= 2)
                 {
@@ -211,6 +234,15 @@ namespace JokerDBDTracker
             }
 
             _navigationCompletedFailureCount = 0;
+            await PreparePlayerDocumentAsync();
+        }
+
+        private async Task PreparePlayerDocumentAsync()
+        {
+            // Both events run on the same dispatcher. Only one may initialize this navigation.
+            if (_isPlayerClosing || _bootstrapStarted || Player.CoreWebView2 is null) return;
+            _bootstrapStarted = true;
+            var navigationVersion = _playerNavigationVersion;
             try
             {
                 Player.ZoomFactor = 1.0;
@@ -252,7 +284,11 @@ namespace JokerDBDTracker
                 }
 
                 SetPlayerSurfaceVisible(true);
-                var playbackStarted = await WaitForPlaybackStartAsync();
+                // Controls become usable as soon as the layout is valid, including
+                // when YouTube expects a click rather than autoplay.
+                SetPlayerLoadingOverlay(visible: false);
+                DiagnosticsService.LogInfo("Player.Startup", $"Layout ready after {startupClock.ElapsedMilliseconds} ms");
+                var playbackStarted = await WaitForPlaybackStartAsync(navigationVersion);
                 if (_isPlayerClosing || navigationVersion != _playerNavigationVersion)
                 {
                     return;
@@ -276,6 +312,7 @@ namespace JokerDBDTracker
             catch (Exception ex)
             {
                 DiagnosticsService.LogException("Player.Bootstrap", ex);
+                if (_isPlayerClosing || navigationVersion != _playerNavigationVersion) return;
                 // Keep the retry UI visible without exposing an unprepared document.
                 _isPlayerRuntimeReady = false;
                 SetPlayerSurfaceVisible(false);
@@ -335,6 +372,14 @@ namespace JokerDBDTracker
         private void CoreWebView2_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
             if (!TryReadTrustedWebMessage(e, out var message)) return;
+#if TRACKER_ENGINE
+            if (message.StartsWith("jdbd:binding:", StringComparison.Ordinal))
+            {
+                MarkUserInteraction();
+                HandleEmbeddedKey(message["jdbd:binding:".Length..]);
+                return;
+            }
+#endif
             if (message.StartsWith("jdbd:sfx-error:", StringComparison.Ordinal))
             {
                 DiagnosticsService.LogInfo("Player.Sound", message["jdbd:sfx-error:".Length..]);
@@ -377,7 +422,12 @@ namespace JokerDBDTracker
                 Dispatcher.BeginInvoke(async () =>
                 {
                     MarkUserInteraction();
+#if TRACKER_ENGINE
+                    DesktopEngine.Signal(kind == PlayerCommunityDockKind.Chat ? "chat" : "comments");
+                    await Task.CompletedTask;
+#else
                     await OpenCommunityDockAsync(kind, forceReload: false);
+#endif
                 }, DispatcherPriority.Input);
                 return;
             }
@@ -520,7 +570,7 @@ namespace JokerDBDTracker
             }
         }
 
-        private async Task<bool> WaitForPlaybackStartAsync()
+        private async Task<bool> WaitForPlaybackStartAsync(int navigationVersion)
         {
             if (Player.CoreWebView2 is null)
             {
@@ -561,7 +611,8 @@ namespace JokerDBDTracker
                 })();
                 """;
 
-            for (var i = 0; i < 150; i++)
+            var readiness = Stopwatch.StartNew();
+            while (readiness.ElapsedMilliseconds < 2500 && navigationVersion == _playerNavigationVersion)
             {
                 if (_isPlayerClosing)
                 {
@@ -841,6 +892,16 @@ namespace JokerDBDTracker
 
             return key switch
             {
+                Key.OemMinus => (["-"], ["Minus"]), Key.OemPlus => (["="], ["Equal"]),
+                Key.Oem3 => (["`"], ["Backquote"]), Key.Oem4 => (["["], ["BracketLeft"]),
+                Key.Oem6 => (["]"], ["BracketRight"]), Key.Oem5 => ([], ["Backslash"]),
+                Key.Oem1 => ([";"], ["Semicolon"]), Key.Oem7 => (["'"], ["Quote"]),
+                Key.OemComma => ([","], ["Comma"]), Key.OemPeriod => (["."], ["Period"]),
+                Key.Oem2 => (["/"], ["Slash"]), Key.Back => (["BACKSPACE"], ["Backspace"]),
+                Key.Prior => (["PAGEUP"], ["PageUp"]), Key.Next => (["PAGEDOWN"], ["PageDown"]),
+                Key.Add => ([], ["NumpadAdd"]), Key.Subtract => ([], ["NumpadSubtract"]),
+                Key.Multiply => ([], ["NumpadMultiply"]), Key.Divide => ([], ["NumpadDivide"]),
+                Key.Decimal => ([], ["NumpadDecimal"]),
                 Key.Space => ([" "], ["Space"]),
                 Key.Tab => (["TAB"], ["Tab"]),
                 Key.Enter => (["ENTER"], ["Enter", "NumpadEnter"]),
@@ -962,6 +1023,7 @@ namespace JokerDBDTracker
 
 
             if (host is "accounts.google.com" or "consent.google.com") return true;
+            if (host == "myaccount.google.com" && uri.AbsolutePath.StartsWith("/age-verification",StringComparison.Ordinal)) return true;
 
             if (host != "youtube.com" && !host.EndsWith(".youtube.com", StringComparison.Ordinal))
             {

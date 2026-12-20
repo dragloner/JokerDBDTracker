@@ -100,8 +100,10 @@ namespace JokerDBDTracker
         private bool _isCommunityCommentsAvailable = true;
         private bool _isCommunityChatOpen;
         private bool _isCommunityCommentsOpen;
+#if !TRACKER_ENGINE
         private bool _isCommunityChatOpenBeforePlayerFullscreen;
         private bool _isCommunityCommentsOpenBeforePlayerFullscreen;
+#endif
 
         // Timecodes.
         private readonly Services.TimecodeService _playerTimecodeService = new();

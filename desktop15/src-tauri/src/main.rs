@@ -20,6 +20,9 @@ enum Action {
     Settings,
     Profile,
     Quests,
+    Logs,
+    Clearlogs,
+    Clearcache,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -107,6 +110,9 @@ static PIPE: Mutex<Option<ChildStdin>> = Mutex::new(None);
 enum Control {
     Area {
         bounds: [u16; 4],
+        pane: Option<[u16; 4]>,
+        crop: Option<u16>,
+        edge: Option<[u16; 4]>,
     },
     Switch {
         id: String,
@@ -124,7 +130,10 @@ enum Control {
 impl Control {
     fn message(self) -> Result<String, String> {
         match self {
-            Self::Area { bounds } => Ok(format!("area:{}", serde_json::json!(bounds))),
+            Self::Area { bounds, pane, crop, edge } => Ok(format!(
+                "area:{}",
+                serde_json::json!([bounds, pane, crop.unwrap_or_default().min(bounds[2].saturating_sub(1)), edge])
+            )),
             Self::Switch { id, seconds } if valid_id(&id) && seconds.unwrap_or_default() >= 0 => {
                 Ok(format!(
                     "switch:{id}:{}",
@@ -172,6 +181,7 @@ fn engine(
         .join("JokerDBDTracker.exe");
     let mut command = Command::new(path);
     command.env_remove("TRACKER_SMOKE");
+    command.env("TRACKER_LAUNCHER", env::current_exe().map_err(|e| e.to_string())?);
     #[cfg(feature = "smoke")]
     command.env("TRACKER_SMOKE", "1");
     if request.interactive() {
@@ -242,8 +252,9 @@ fn engine(
                 fullscreen = false;
                 let _ = window.set_fullscreen(false);
             }
-            "restore" | "effects" | "theater" => (),
+            "restore" | "effects" | "chat" | "comments" | "theater" => (),
             _ if line.strip_prefix("playing:").is_some_and(valid_id) => (),
+            _ if line.strip_prefix("capture:").is_some_and(|s| s.parse::<u32>().is_ok()) => (),
             _ => continue,
         }
         let _ = window.eval(format!(
@@ -271,6 +282,29 @@ fn engine(
     }
     serde_json::from_str(payload.as_deref().unwrap_or_default())
         .map_err(|_| "Модуль просмотра не вернул данные.".into())
+}
+// Checking GitHub must never hold the playback pipe or the profile lock.
+#[tauri::command]
+async fn check_update(window: tauri::WebviewWindow) -> Result<String, String> {
+    if window.label() != "main" || cfg!(feature = "smoke") {
+        return Err("unavailable".into());
+    }
+    tauri::async_runtime::spawn_blocking(|| {
+        let path = env::current_exe()
+            .map_err(|e| e.to_string())?
+            .with_file_name("engine")
+            .join("JokerDBDTracker.exe");
+        let output = Command::new(path)
+            .arg("--check-update")
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !output.status.success() {
+            return Err("unavailable".to_owned());
+        }
+        String::from_utf8(output.stdout).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 async fn tracker(
@@ -340,9 +374,9 @@ fn main() {
         }
     });
     #[cfg(not(feature = "smoke"))]
-    let builder = builder.invoke_handler(tauri::generate_handler![tracker, surface]);
+    let builder = builder.invoke_handler(tauri::generate_handler![tracker, surface, check_update]);
     #[cfg(feature = "smoke")]
-    let builder = builder.invoke_handler(tauri::generate_handler![tracker,surface,report]).setup(|app| {
+    let builder = builder.invoke_handler(tauri::generate_handler![tracker,surface,check_update,report]).setup(|app| {
         let window = app.get_webview_window("main").unwrap();
         let handle = app.handle().clone();
         std::thread::spawn(move || {
@@ -373,9 +407,9 @@ fn main() {
                     else if(window.step===1 && ready && ((id && Number(t)>=4)||Date.now()-window.since>16000)){
                       window.step=2;window.since=Date.now();window.previous=id;el('.track[aria-current=false]').click()
                     } else if(window.step===2 && ready && ((id && id!==window.previous && Number(t)>=4)||Date.now()-window.since>16000)){
-                      window.step=3;el('nav [title=Библиотека]').click()
+                      window.step=3;el('nav button:nth-child(2)').click()
                     } else if(window.step===3 && el('.floating') && el('.cards article')){
-                      window.step=4;el('[title=Развернуть]').click()
+                      window.step=4;el('.floating .stagebar button:first-of-type').click()
                     } else if(window.step===4 && ready && !el('.floating')){
                       window.step=5;el('.stagebar button').click()
                     } else if(window.step===5 && !el('.stage') && el('.cards article')){
@@ -414,7 +448,7 @@ mod tests {
     }
     #[test]
     fn profile_commands_are_not_player_sessions() {
-        for action in ["settings", "profile", "quests"] {
+        for action in ["settings", "profile", "quests", "logs", "clearlogs", "clearcache"] {
             let req: Request =
                 serde_json::from_value(serde_json::json!({"Action":action})).unwrap();
             assert!(req.valid() && !req.interactive());
@@ -464,6 +498,24 @@ mod tests {
             "switch:abcdefghijk:73"
         );
         assert!(serde_json::from_str::<Control>(r#"{"kind":"area","bounds":[1,2,-3,4]}"#).is_err());
+    }
+    #[test]
+    fn clips_overlay_to_the_native_surface() {
+        let control: Control = serde_json::from_str(
+            r#"{"kind":"area","bounds":[10,20,600,300],"pane":[440,90,250,195],"crop":700}"#,
+        ).unwrap();
+        assert_eq!(control.message().unwrap(), "area:[[10,20,600,300],[440,90,250,195],599,null]");
+        let control: Control = serde_json::from_str(
+            r#"{"kind":"area","bounds":[0,0,800,540]}"#
+        ).unwrap();
+        assert_eq!(control.message().unwrap(), "area:[[0,0,800,540],null,0,null]");
+    }
+    #[test]
+    fn fullscreen_preserves_the_video_bounds_and_excludes_only_the_button() {
+        let control: Control = serde_json::from_str(
+            r#"{"kind":"area","bounds":[0,0,2560,1440],"edge":[2542,676,18,88]}"#,
+        ).unwrap();
+        assert_eq!(control.message().unwrap(), "area:[[0,0,2560,1440],null,0,[2542,676,18,88]]");
     }
     #[test]
     fn import_is_a_snapshot() {

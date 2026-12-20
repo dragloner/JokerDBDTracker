@@ -1,0 +1,578 @@
+/* The native picture is measured, never translated or animated. */
+.watching .workspace > header {
+  display: none;
+}
+.watching .workspace {
+  background:
+    radial-gradient(ellipse at 86% 0%, #142849, transparent 56%),
+    radial-gradient(ellipse at 38% 100%, #10213b, transparent 55%), #080e19;
+}
+.stage:not(.floating) {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-width: 0;
+  gap: 0;
+  padding: 0;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+.stage.hasPanel:not(.floating):not(.overlay) {
+  grid-template-columns: minmax(0, 1fr) var(--pane);
+}
+.stage.fullscreen {
+  position: fixed;
+  inset: 0;
+  background: #030609;
+  z-index: 10;
+}
+.stage .cinema {
+  container-type: inline-size;
+}
+.stage:not(.floating, .fullscreen) .cinema {
+  padding: 0 20px 16px;
+}
+.stage .stagebar {
+  min-height: 80px;
+  margin: 0;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.stage .stagebar button,
+.stage .paneHeader button {
+  color: #b6c6dd;
+  background: transparent;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 6px;
+  gap: 0;
+}
+.stage .stagebar button:first-child {
+  margin-right: 5px;
+  border: 1px solid #c9e6ff20;
+  background: #9fcaff0b;
+  width: 39px;
+  height: 39px;
+  border-radius: 50%;
+}
+.stage .stagebar button:hover:enabled,
+.stage .paneHeader button:hover:enabled {
+  color: #f5fbff;
+  background: #b1d5ff19;
+}
+.stage .playing {
+  gap: 5px;
+  margin: 0 10px 0 4px;
+}
+.stage .playing span {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: #69bdff;
+}
+.stage .playing strong {
+  font-size: clamp(15px, 2.1cqw, 20px);
+  letter-spacing: -0.02em;
+}
+.stage .viewport {
+  min-width: 0;
+  background: #05080d;
+  position: relative;
+}
+.stage .videoLoading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.stage:not(.fullscreen) .viewport {
+  box-shadow:
+    0 0 0 1px #98c7ff21,
+    0 12px 25px #0002;
+}
+.stage .toolTabs {
+  align-self: center;
+  justify-content: space-evenly;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  gap: 4px;
+  padding: 5px;
+  margin-top: 16px;
+  background: linear-gradient(170deg, #24405c99, #14223ad4 55%, #1a2c4394);
+  border: 1px solid #a9cfff26;
+  border-radius: 18px;
+  box-shadow:
+    inset 0 1px #ffffff0f,
+    0 10px 24px #02061b30;
+}
+.stage .toolTabs button {
+  min-width: 0;
+  flex: 1 1 auto;
+  white-space: nowrap;
+  gap: 7px;
+  min-height: 41px;
+  padding: 8px clamp(6px, 1.15cqw, 15px);
+  font-size: clamp(12px, 1.4cqw, 14px);
+  border: 1px solid transparent;
+  color: #bccbe1;
+  background: none;
+  border-radius: 13px;
+}
+.stage .toolTabs button svg {
+  width: 18px;
+  height: 18px;
+}
+.stage .toolTabs button[aria-pressed='true'] {
+  color: #e4f6ff;
+  border-color: #79cbff66;
+  box-shadow:
+    inset 0 1px #cbf2ff24,
+    0 4px 15px #127ef329;
+  background: linear-gradient(115deg, #145ead, #2474b5a3);
+}
+.stage .toolTabs button:hover:enabled {
+  background-color: #b3d3ff19;
+  color: white;
+}
+.stage.fullscreen .toolTabs {
+  margin: 5px;
+}
+.edgeTools {
+  position: absolute;
+  right: 0;
+  top: calc(50% - 44px);
+  color: #abcef3;
+  min-width: 0;
+  width: 18px;
+  height: 88px;
+  padding: 0;
+  border-radius: 9px 0 0 9px;
+  background: #1a293c;
+}
+.edgeTools svg {
+  width: 16px;
+}
+.stage .sidePane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  grid-area: 1/2;
+  overflow: hidden;
+  margin: 12px 12px 12px 0;
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+  background:
+    radial-gradient(ellipse 120% 30% at 0 0, #29497388, transparent),
+    linear-gradient(145deg, #17263bfa, #101a2b 59%, #121d31);
+  border: 1px solid #bddcff25;
+  border-radius: 21px;
+  box-shadow:
+    inset 0 1px 0 #daf5ff10,
+    0 12px 42px #05081842;
+  animation: paneIn 0.19s ease-out;
+  container-type: inline-size;
+}
+.stage.overlay .sidePane {
+  position: absolute;
+  inset: 0 0 0 auto;
+  grid-area: auto;
+  width: calc(var(--pane) - 6px);
+  margin: 7px 6px 7px 0;
+  z-index: 2;
+  backdrop-filter: blur(20px);
+}
+.stage.overlay .cinema {
+  padding-right: 0;
+}
+.stage.overlay :is(.stagebar, .toolTabs) {
+  margin-right: var(--pane);
+}
+.stage.overlay .toolTabs {
+  max-width: calc(100% - var(--pane) - 10px);
+}
+.stage.overlay .toolTabs span {
+  display: none;
+}
+.stage.overlay .toolTabs button {
+  min-width: 26px;
+  padding-inline: 9px;
+}
+.splitHandle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 10px;
+  height: 100%;
+  cursor: ew-resize;
+  touch-action: none;
+  z-index: 1;
+}
+.splitHandle:after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 46%;
+  height: 8%;
+  width: 3px;
+  border-radius: 8px;
+  background: #b5d9ff33;
+}
+.splitHandle:hover:after,
+.splitHandle:focus-visible:after {
+  background: #7dd5ff;
+}
+.paneHeader,
+.effectStatus {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.stage .paneHeader {
+  padding: 15px 11px 14px 19px;
+  border-bottom: 1px solid var(--line);
+}
+.paneHeader > svg {
+  margin-right: 7px;
+  color: #8bd1ff;
+}
+.paneHeader h2 {
+  font-size: 20px;
+  flex: 1;
+  letter-spacing: -0.025em;
+  min-width: 0;
+}
+.paneHeader button svg {
+  width: 18px;
+  height: 18px;
+}
+.effectStatus {
+  flex-wrap: wrap;
+  padding: 8px 13px 3px 19px;
+  font-size: 13px;
+  color: #a6bad1;
+}
+.effectStatus b {
+  font-weight: 550;
+  margin-left: 4px;
+  color: #c5e1fb;
+}
+.effectStatus button {
+  flex: 1 0 auto;
+  max-width: 100%;
+  padding: 7px 10px;
+  border: 1px solid #65c5ff38;
+  background: #268ced18;
+  white-space: normal;
+  font-size: 13px;
+  gap: 6px;
+  color: #8bcfff;
+  min-height: 32px;
+}
+.effectStatus button:hover {
+  background: #268ced36;
+}
+.effectStatus svg {
+  width: 14px;
+  height: 14px;
+}
+.stage .toolBody {
+  padding: 5px 11px 16px 13px;
+}
+.stage .effect {
+  margin-bottom: 3px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  transition: background 0.15s;
+}
+.stage .effect:has([aria-pressed='true']) {
+  border-color: #5bbdff3a;
+  background: linear-gradient(120deg, #1d4775a8, #13335794);
+  box-shadow: inset 0 1px #fff1;
+}
+.stage .effect button {
+  font-size: 14px;
+  line-height: 1.28;
+  gap: 12px;
+  font-weight: 500;
+  min-height: 48px;
+  padding: 10px 11px;
+  color: #dce7f7;
+  background: none;
+  border: 0;
+  margin: 0;
+  border-radius: 14px;
+}
+.stage .effect button:hover {
+  background: #c9e6ff0b;
+}
+.effect button > svg {
+  width: 19px;
+  height: 19px;
+  color: #96aecb;
+}
+.effect button[aria-pressed='true'] > svg {
+  color: #7acfff;
+  filter: drop-shadow(0 1px 4px #5abbfc55);
+}
+.fxName {
+  flex: 1;
+  min-width: 0;
+}
+.effect kbd {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 22px;
+  max-width: 62px;
+  padding: 3px;
+  font-weight: 500;
+  line-height: 1.1;
+  font-family: inherit;
+  font-size: 11px;
+  color: #afc4db;
+  background: #0913225c;
+  border: 1px solid #b2d8fa2e;
+  border-radius: 6px;
+}
+.stage .switch {
+  width: 33px;
+  height: 19px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  border: 0;
+  padding: 3px;
+  background: #40516a;
+  transition: background 0.2s;
+}
+.stage .switch svg {
+  display: none;
+}
+.stage .switch:after {
+  content: '';
+  background: #d6e0ef;
+  height: 13px;
+  width: 13px;
+  border-radius: 50%;
+  transition: transform 0.19s cubic-bezier(0.22, 0.8, 0.36, 1);
+}
+.stage [aria-pressed='true'] > .switch {
+  background: #409cf6;
+  box-shadow: 0 0 12px #399deb46;
+}
+.stage [aria-pressed='true'] > .switch:after {
+  background: white;
+  transform: translateX(14px);
+}
+.stage .effect .adjust {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 10px;
+  align-items: center;
+  padding: 0 13px 13px 41px;
+  animation: paneIn 0.2s ease-out;
+}
+.effect .adjust span {
+  display: none;
+}
+.effect .adjust b {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 600;
+  color: #a3d8ff;
+}
+.effect .adjust input {
+  grid-column: 1;
+  grid-row: 1;
+  height: 14px;
+  accent-color: #68bafa;
+}
+.stage .nativePane {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 0;
+  margin: 10px 10px 12px 12px;
+  background: #101a2b;
+}
+.stage .playlist .search {
+  margin: 12px;
+}
+.stage .playlist .tracks {
+  display: block;
+  overflow: auto;
+  padding: 5px 9px;
+}
+.stage .playlist .track {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 9px;
+}
+.stage .track .still {
+  width: 86px;
+  height: 49px;
+  flex: none;
+  margin: 0;
+}
+.stage .playlist .sources {
+  padding: 0 12px 10px;
+}
+.stage .playlist .track em {
+  display: block;
+}
+.stage .slot > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stage .toolBody .momentRow {
+  flex-wrap: nowrap;
+}
+.stage .momentRow button:first-child {
+  min-width: 0;
+  flex: 1;
+}
+@keyframes paneIn {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@container (max-width:960px) {
+  .cinema .toolTabs button {
+    padding: 8px 9px;
+    min-width: 30px;
+  }
+  .cinema .toolTabs button span {
+    display: none;
+  }
+  .cinema .toolTabs button[aria-pressed='true'] span {
+    display: inline;
+  }
+}
+@container (max-width:650px) {
+  .cinema .toolTabs button[aria-pressed='true'] span {
+    display: none;
+  }
+  .cinema .toolTabs button {
+    padding: 5px 7px;
+  }
+}
+@container (max-width:306px) {
+  .stage .effect button {
+    gap: 7px;
+    font-size: 13px;
+    padding: 9px 6px;
+  }
+  .stage .effect button > svg,
+  .stage .paneHeader > svg {
+    display: none;
+  }
+  .stage .paneHeader {
+    padding-left: 12px;
+  }
+  .stage .paneHeader h2 {
+    font-size: 16px;
+  }
+  .stage .effect .adjust {
+    padding-left: 10px;
+  }
+  .stage .toolBody {
+    padding-right: 6px;
+  }
+  .stage .effectStatus {
+    padding-inline: 11px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 1020px) {
+  .shell.watching {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .watching aside {
+    display: none;
+  }
+  .stage:not(.floating, .fullscreen) .cinema {
+    padding: 0 10px 10px;
+  }
+}
+@media (max-height: 700px) {
+  .stage .stagebar {
+    min-height: 61px;
+  }
+  .stage .toolTabs {
+    margin-top: 8px;
+    padding: 4px;
+  }
+  .stage .toolTabs button {
+    min-height: 34px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+.stage .adjust input[type='range'] {
+  appearance: none;
+  border-radius: 4px;
+  height: 4px;
+  margin-block: 6px;
+  min-width: 0;
+  background: linear-gradient(to right, #308bef, #84d8ff var(--level), #87acc342 var(--level));
+}
+.stage .adjust input::-webkit-slider-thumb {
+  appearance: none;
+  background: #d4f3ff;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px #68bdff2b,
+    0 1px 5px #06183290;
+}
+.stage .toolBody .search {
+  width: 100%;
+  min-width: 0;
+  margin: 6px 0;
+}
+.stage .toolBody .search input {
+  min-width: 0;
+}
+.stage .effect button[aria-pressed='true'] > svg {
+  filter: none;
+}
+.stage .toolTabs button[aria-pressed='true'] {
+  box-shadow: inset 0 1px #cbf2ff24;
+  background: linear-gradient(115deg, #124d88, #2663a596);
+}
+.stage .sidePane {
+  background:
+    radial-gradient(ellipse 120% 30% at 0 0, #29497355, transparent),
+    linear-gradient(145deg, #152235fa, #101a2b 59%, #121d31);
+}
+.stage [aria-pressed='true'] > .switch {
+  box-shadow: none;
+}
+.stage .sidePane .toolBody .slot {
+  overflow-wrap: anywhere;
+}
+.stage .slot .detailbar button {
+  min-width: 0;
+  max-width: 100%;
+}
+@container (max-width:990px) {
+  .toolTabs:has(button:nth-child(8)) button span {
+    display: none !important;
+  }
+}

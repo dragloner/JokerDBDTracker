@@ -7,6 +7,8 @@ public partial class PlayerWindow
     private const string VisibleConsentExpression = """
         (() => Array.from(document.querySelectorAll([
             'ytd-consent-bump-v2-lightbox', 'yt-consent-bump-v2-renderer',
+            'yt-player-error-message-renderer', 'ytd-player-error-message-renderer',
+            '#movie_player .ytp-error-content-wrap', 'ytd-watch-flexy #playability-error-screen:not(:empty)',
             'form[action*="consent.youtube.com"]', 'form[action*="consent.google.com"]',
             'iframe[src*="consent.youtube.com"]', 'iframe[src*="consent.google.com"]'
         ].join(','))).some(node => {
@@ -18,9 +20,10 @@ public partial class PlayerWindow
     private static string BuildPlayerPageStateScript(string videoId) => $$"""
         (() => {
             if ({{BuildPlayerDocumentPredicate(videoId)}}) return 'ready';
-            const interactiveHost = ['consent.youtube.com', 'consent.google.com', 'accounts.google.com'].includes(location.hostname);
+            const interactiveHost = ['consent.youtube.com', 'accounts.youtube.com', 'consent.google.com',
+                'accounts.google.com', 'myaccount.google.com'].includes(location.hostname);
             const modal = {{VisibleConsentExpression}};
-            return interactiveHost || modal || location.pathname === '/signin' ? 'interactive' : 'pending';
+            return interactiveHost || modal || /^\/(signin|consent|login|oauth|sorry|account_advanced)/.test(location.pathname) ? 'interactive' : 'pending';
         })()
         """;
 
@@ -51,6 +54,12 @@ public partial class PlayerWindow
         {
             if (_isPlayerClosing || navigationVersion != _playerNavigationVersion) return false;
             if (await ExecuteWebScriptWithTimeoutAsync(probe, 1500, "Player.Layout") == "true") return true;
+            if (attempt % 5 == 0 &&
+                await ExecuteWebScriptWithTimeoutAsync(VisibleConsentExpression, 1200, "Player.Interaction") == "true")
+            {
+                if (!await WaitForPlayerDocumentAsync(navigationVersion)) return false;
+                attempt = -1;
+            }
             await Task.Delay(probeIntervalMs);
         }
         return false;
@@ -63,7 +72,9 @@ public partial class PlayerWindow
             if (window !== window.top || location.protocol !== 'https:' ||
                 location.hostname !== 'www.youtube.com' || location.pathname !== '/watch' ||
                 new URLSearchParams(location.search).get('v') !== {{JsonSerializer.Serialize(videoId)}} ||
-                document.readyState !== 'complete') return false;
+                document.readyState === 'loading') return false;
+            if (document.readyState === 'interactive' &&
+                !document.querySelector('#movie_player .html5-video-container video.html5-main-video')) return false;
 
             return !{{VisibleConsentExpression}};
         })()
@@ -73,20 +84,40 @@ public partial class PlayerWindow
     {
         const int documentProbeIntervalMs = 250;
         var predicate = BuildPlayerPageStateScript(_video.VideoId);
+        var pending = System.Diagnostics.Stopwatch.StartNew();
+        bool? interactive = null;
         while (!_isPlayerClosing && navigationVersion == _playerNavigationVersion)
         {
             var result = await ExecuteWebScriptWithTimeoutAsync(predicate, 1500, "Player.DocumentPolicy");
             if (_isPlayerClosing || navigationVersion != _playerNavigationVersion) return false;
             if (result == "\"ready\"")
             {
+#if TRACKER_ENGINE
+                interactivePage = false;
+#endif
                 SetPlayerSurfaceVisible(false);
                 SetPlayerLoadingOverlay(true);
                 return true;
             }
             var needsInteraction = result == "\"interactive\"";
-            SetPlayerSurfaceVisible(needsInteraction);
-            SetPlayerLoadingOverlay(!needsInteraction);
-            await Task.Delay(documentProbeIntervalMs);
+            if (interactive != needsInteraction)
+            {
+                interactive = needsInteraction;
+#if TRACKER_ENGINE
+                interactivePage = needsInteraction;
+#endif
+                SetPlayerSurfaceVisible(needsInteraction);
+                SetPlayerLoadingOverlay(!needsInteraction);
+            }
+            if (needsInteraction) pending.Restart();
+            else if (pending.Elapsed.TotalSeconds > 12)
+            {
+                SetPlayerLoadingOverlay(true, PT("YouTube не ответил. Повторите загрузку.", "YouTube did not respond. Retry loading."));
+                RetryPlayerButton.Visibility = System.Windows.Visibility.Visible;
+                PlayerLoadingProgress.Visibility = System.Windows.Visibility.Collapsed;
+                return false;
+            }
+            await Task.Delay(needsInteraction ? 750 : documentProbeIntervalMs);
         }
         return false;
     }

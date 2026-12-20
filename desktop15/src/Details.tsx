@@ -1,5 +1,7 @@
+import { useText } from './language'
+import { canonical, defaults, fromCode, prettyKey } from './keys'
 import { useState, useEffect } from 'react'
-import { Trophy, LockKeyhole, Target, Check, Save, RotateCcw } from 'lucide-react'
+import { ChevronDown, Trophy, LockKeyhole, Target, Check, Save, RotateCcw } from 'lucide-react'
 export const effects = [
   'Без цвета',
   'Сепия',
@@ -50,6 +52,7 @@ export function ProgressView({
   busy: boolean
   reload: () => void
 }) {
+  const tr = useText()
   const [tasks, setTasks] = useState(false)
   const [filter, setFilter] = useState('Все')
   const count = info.badges.filter((b) => b.IsUnlocked).length
@@ -58,14 +61,14 @@ export function ProgressView({
       <div className="detailbar">
         <button aria-pressed={!tasks} onClick={() => setTasks(false)}>
           <Trophy />
-          Достижения · {count}/{info.badges.length}
+          {tr('Достижения ·')} {count}/{info.badges.length}
         </button>
         <button aria-pressed={tasks} onClick={() => setTasks(true)}>
           <Target />
-          Задания и награды
+          {tr('Задания и награды')}
         </button>
         <span className="grow" />
-        <button title="Обновить прогресс" disabled={busy} onClick={reload}>
+        <button title={tr('Обновить прогресс')} disabled={busy} onClick={reload}>
           <RotateCcw />
         </button>
       </div>
@@ -73,7 +76,7 @@ export function ProgressView({
         <div className="detailBody">
           {(['daily', 'weekly'] as const).map((period) => (
             <div key={period}>
-              <h2>{period === 'daily' ? 'Ежедневные' : 'Еженедельные'}</h2>
+              <h2>{tr(period === 'daily' ? 'Ежедневные' : 'Еженедельные')}</h2>
               <div className="medals">
                 {info[period].map((q) => {
                   const parts = q.ProgressText.match(/(\d+)\s*\/\s*(\d+)/)
@@ -104,7 +107,7 @@ export function ProgressView({
           <div className="detailbar">
             {['Все', 'Получены', 'Закрыты'].map((name) => (
               <button key={name} onClick={() => setFilter(name)} aria-pressed={name === filter}>
-                {name}
+                {tr(name)}
               </button>
             ))}
           </div>
@@ -113,7 +116,7 @@ export function ProgressView({
               .filter((b) => filter === 'Все' || (filter === 'Получены') === b.IsUnlocked)
               .map((b) => (
                 <div className={'medal ' + (b.IsUnlocked ? 'earned' : '')} key={b.Title}>
-                  <div className="seal" title={b.IsUnlocked ? 'Получено' : 'Закрыто'}>
+                  <div className="seal" title={tr(b.IsUnlocked ? 'Получено' : 'Закрыто')}>
                     {b.IsUnlocked ? <Trophy /> : <LockKeyhole />}
                   </div>
                   <div>
@@ -129,7 +132,7 @@ export function ProgressView({
   )
 }
 const names: Options = {
-  HideEffectsPanelBind: 'Панель эффектов',
+  HideEffectsPanelBind: 'Скрыть или показать панель',
   ToggleChatBind: 'Чат',
   ToggleCommentsBind: 'Комментарии',
   AuraFarmSoundBind: sounds[0],
@@ -154,19 +157,31 @@ export function SettingsView({
   busy: boolean
   apply: (data: Options) => void
 }) {
+  const tr = useText()
   const [form, set] = useState(options)
-  useEffect(() => set(options), [options])
+  const [capture, listen] = useState('')
+  const [feedback, report] = useState('')
+  // Opening the log also returns a fresh snapshot. Keep unsaved edits if
+  // the underlying preferences have not changed.
+  const snapshot = JSON.stringify(options)
+  useEffect(() => {
+    set(options)
+    listen('')
+    report('')
+  }, [snapshot])
   const update = (k: string, v: string) => set({ ...form, [k]: v })
   const binds = Object.keys(names)
-  const conflict = binds.find((k) => binds.some((other) => other !== k && form[other] === form[k]))
+  const conflict = binds.find((k) =>
+    binds.some((other) => other !== k && canonical(form[other]) === canonical(form[k])),
+  )
   const dirty = Object.keys(form).some((k) => form[k] !== options[k])
   const select = (name: string, label: string, choices: Options) => (
     <label key={name} className="pref">
-      {label}
-      <select aria-label={label} value={form[name]} onChange={(e) => update(name, e.target.value)}>
+      {tr(label)}
+      <select aria-label={tr(label)} value={form[name]} onChange={(e) => update(name, e.target.value)}>
         {Object.entries(choices).map(([key, v]) => (
           <option key={key} value={key}>
-            {v}
+            {tr(v)}
           </option>
         ))}
       </select>
@@ -175,24 +190,30 @@ export function SettingsView({
   return (
     <div className="preferences">
       <div className="detailbar stick">
-        <h2>Параметры плеера</h2>
+        <h2>{tr('Параметры плеера')}</h2>
         <span className="grow" />
         {dirty && (
           <button disabled={busy} onClick={() => set(options)}>
-            Отменить
+            {tr('Отменить')}
           </button>
         )}
         <button className="primary" disabled={!dirty || busy || !!conflict} onClick={() => apply(form)}>
           <Save />
-          Сохранить
+          {tr('Сохранить')}
         </button>
-        {conflict && <small>Выбери другую клавишу для «{names[conflict]}». Эта уже занята.</small>}
+        {conflict && (
+          <small>
+            {tr('Выбери другую клавишу для «')}
+            {tr(names[conflict])}
+            {tr('». Эта уже занята.')}
+          </small>
+        )}
       </div>
       <div className="prefgrid">
-        {select('Language', 'Язык плеера и заданий', { ru: 'Русский', en: 'English' })}
+        {select('Language', 'Язык интерфейса', { ru: 'Русский', en: 'English' })}
         {select('FullscreenBehavior', 'Полный экран', { auto: 'На весь экран', windowed: 'В окне' })}
         <label className="pref">
-          Масштаб плеера
+          {tr('Масштаб интерфейса')}
           <input
             type="range"
             min="85"
@@ -204,6 +225,8 @@ export function SettingsView({
           {Math.round(+form.UiScale * 100)}%
         </label>
         {Object.entries({
+          AutoStartEnabled: 'Запускать вместе с Windows',
+          AutoCheckUpdates: 'Проверять обновления при запуске',
           SoundSpamMode: 'Наложение звуков',
           ApplyEqToSoundEffects: 'Эквалайзер для звуков',
           LoggingEnabled: 'Журнал ошибок',
@@ -215,20 +238,95 @@ export function SettingsView({
             aria-pressed={form[k] === 'True'}
             onClick={() => update(k, form[k] === 'True' ? 'False' : 'True')}
           >
-            {v}
+            {tr(v)}
             <span className="switch">{form[k] === 'True' && <Check />}</span>
           </button>
         ))}
       </div>
-      <h2>Горячие клавиши</h2>
+      <div className="detailbar">
+        <h2>{tr('Горячие клавиши')}</h2>
+        <button
+          onClick={() => {
+            set({ ...form, ...defaults })
+            report('')
+            listen('')
+          }}
+          disabled={busy}
+        >
+          <RotateCcw />
+          {tr('По умолчанию')}
+        </button>
+      </div>
+      <p role="status">
+        {tr(feedback || 'Нажми на клавишу и введи новую. Esc отменяет назначение. M сохраняет момент.')}
+      </p>
       <div className="prefgrid">
-        {binds.map((k) =>
-          select(
-            k,
-            names[k],
-            Object.fromEntries([...new Set([...keys, form[k]])].map((v) => [v, v.replace(/^D(\d)$/, '$1')])),
-          ),
-        )}
+        {binds.map((k) => (
+          <div className="pref captureRow" key={k}>
+            <span>{tr(names[k])}</span>
+            <button
+              data-capture=""
+              disabled={busy}
+              aria-label={tr('Назначить · ') + tr(names[k])}
+              aria-pressed={capture === k}
+              onClick={() => {
+                listen(k)
+                report('')
+              }}
+              onBlur={() => listen('')}
+              onKeyDown={(e) => {
+                if (capture !== k || e.code === 'Tab') return
+                e.preventDefault()
+                e.stopPropagation()
+                if (e.code === 'Escape') {
+                  listen('')
+                  report('')
+                  return
+                }
+                const key = fromCode(e.code)
+                if (
+                  !key ||
+                  key === 'M' ||
+                  e.ctrlKey ||
+                  e.altKey ||
+                  e.shiftKey ||
+                  e.metaKey ||
+                  e.nativeEvent.isComposing
+                ) {
+                  report('Выбери другую одиночную клавишу. M и клавиши управления плеером зарезервированы.')
+                  return
+                }
+                update(k, key)
+                listen('')
+                report('')
+              }}
+            >
+              {capture === k ? '…' : prettyKey(form[k])}
+            </button>
+            <label className="bindMenu">
+              <ChevronDown />
+              <select
+                aria-label={tr(names[k])}
+                value={form[k]}
+                disabled={busy}
+                onChange={(e) => update(k, e.target.value)}
+              >
+                {[...new Set([...keys, form[k]])].map((v) => (
+                  <option key={v} value={v}>
+                    {prettyKey(v)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              title={tr('Сбросить · ') + tr(names[k])}
+              disabled={busy || form[k] === defaults[k]}
+              onClick={() => update(k, defaults[k])}
+            >
+              <RotateCcw />
+            </button>
+          </div>
+        ))}
       </div>
     </div>
   )

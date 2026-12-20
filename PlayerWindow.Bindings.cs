@@ -221,13 +221,21 @@ namespace JokerDBDTracker
 
             if (key == ReadConfiguredKey(_appSettings.ToggleChatBind, Key.C))
             {
+#if TRACKER_ENGINE
+                DesktopEngine.Signal("chat");
+#else
                 _ = ToggleCommunityDockAsync(PlayerCommunityDockKind.Chat);
+#endif
                 return true;
             }
 
             if (key == ReadConfiguredKey(_appSettings.ToggleCommentsBind, Key.V))
             {
+#if TRACKER_ENGINE
+                DesktopEngine.Signal("comments");
+#else
                 _ = ToggleCommunityDockAsync(PlayerCommunityDockKind.Comments);
+#endif
                 return true;
             }
 

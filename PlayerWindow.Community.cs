@@ -12,7 +12,7 @@ namespace JokerDBDTracker
 {
     public partial class PlayerWindow
     {
-        private bool _selectingCommunityTab;
+        private bool _selectingCommunityTab = false;
 
         private async void EffectsWorkspaceTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
@@ -126,6 +126,7 @@ namespace JokerDBDTracker
                 return;
             }
 
+#if !TRACKER_ENGINE
             _selectingCommunityTab = true;
             try
             {
@@ -135,11 +136,17 @@ namespace JokerDBDTracker
                 _isCommunityCommentsOpen = kind == PlayerCommunityDockKind.Comments;
             }
             finally { _selectingCommunityTab = false; }
+#else
+            _isCommunityChatOpen = kind == PlayerCommunityDockKind.Chat;
+            _isCommunityCommentsOpen = kind == PlayerCommunityDockKind.Comments;
+#endif
             ApplyCommunityDockLayout(animate: true);
             UpdateCommunityUiState();
 
+            var request = ++communityRequest;
             var browser = await EnsureCommunityBrowserAsync(kind);
-            if (browser?.CoreWebView2 is null)
+            if (request != communityRequest) return;
+            if (_isPlayerClosing || !IsCommunityDockOpen(kind) || browser?.CoreWebView2 is null)
             {
                 return;
             }
@@ -170,7 +177,19 @@ namespace JokerDBDTracker
             UpdateCommunityUiState();
         }
 
+        private readonly Dictionary<PlayerCommunityDockKind,Task<WebView2?>> browserLoads = [];
+        private int communityRequest;
+
         private async Task<WebView2?> EnsureCommunityBrowserAsync(PlayerCommunityDockKind kind)
+        {
+            if (browserLoads.TryGetValue(kind, out var loading)) return await loading;
+            var task = InitializeCommunityBrowserAsync(kind);
+            browserLoads[kind] = task;
+            try { return await task; }
+            finally { browserLoads.Remove(kind); }
+        }
+
+        private async Task<WebView2?> InitializeCommunityBrowserAsync(PlayerCommunityDockKind kind)
         {
             var browser = GetCommunityBrowser(kind);
             if (browser is null)
@@ -190,20 +209,20 @@ namespace JokerDBDTracker
                     ? PT("Подготовка чата", "Preparing chat")
                     : PT("Подготовка комментариев", "Preparing comments"),
                 text: kind == PlayerCommunityDockKind.Chat
-                    ? PT("Инициализирую левую панель чата...", "Initializing the left chat dock...")
-                    : PT("Инициализирую нижнюю панель комментариев...", "Initializing the bottom comments dock..."));
+                    ? PT("Открываем чат…", "Opening chat…")
+                    : PT("Открываем комментарии…", "Opening comments…"));
 
             try
             {
                 if (_webViewEnvironment is null)
                 {
-                    var userDataFolder = await Task.Run(ResolveWebViewUserDataFolder);
-                    _webViewEnvironment = await CoreWebView2Environment.CreateAsync(
-                        browserExecutableFolder: null,
-                        userDataFolder: userDataFolder);
+                    _webViewEnvironment = await SharedBrowserAsync();
+                    if (_isPlayerClosing || !IsCommunityDockOpen(kind)) return null;
                 }
 
                 await browser.EnsureCoreWebView2Async(_webViewEnvironment);
+                if (_isPlayerClosing) return null;
+                browser.CoreWebView2.IsMuted = true;
                 browser.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
                 browser.CoreWebView2.Settings.IsStatusBarEnabled = false;
                 browser.CoreWebView2.Settings.AreDevToolsEnabled = false;
@@ -329,6 +348,7 @@ namespace JokerDBDTracker
                     BuildCommunityWorkspaceScript(kind.Value),
                     timeoutMs: 4500,
                     operation: $"CommunityBrowser.Install.{kind.Value}");
+                if (_isPlayerClosing || !IsCommunityDockOpen(kind.Value) || !CommunityBrowserSourceIsCurrentVideo(browser.CoreWebView2.Source)) return;
                 browser.Visibility = Visibility.Visible;
                 SetCommunityBrowserOverlay(kind.Value, visible: false);
                 UpdateCommunityUiState();
@@ -462,7 +482,11 @@ namespace JokerDBDTracker
 
         private void ApplyCommunityDockLayout(bool animate = false)
         {
+#if TRACKER_ENGINE
+            var canShowCommunity = !miniMode;
+#else
             var canShowCommunity = !_isPlayerElementFullScreen;
+#endif
             ApplyCommunityChatDockLayout(canShowCommunity && _isCommunityChatOpen, animate);
             ApplyCommunityCommentsDockLayout(canShowCommunity && _isCommunityCommentsOpen, animate);
             UpdateCommunityUiState();
@@ -530,6 +554,9 @@ namespace JokerDBDTracker
                 ? _isCommunityChatAvailable
                 : _isCommunityCommentsAvailable;
 
+#if TRACKER_ENGINE
+            if (isReady && isAvailable) return string.Empty;
+#endif
             if (!isOpen)
             {
                 return kind == PlayerCommunityDockKind.Chat
@@ -540,15 +567,15 @@ namespace JokerDBDTracker
             if (!isReady)
             {
                 return kind == PlayerCommunityDockKind.Chat
-                    ? PT("Загружаю live chat или chat replay в левую панель...", "Loading live chat or chat replay into the left dock...")
-                    : PT("Загружаю комментарии в нижнюю панель...", "Loading comments into the bottom dock...");
+                    ? PT("Загружаем чат…", "Loading chat…")
+                    : PT("Загружаем комментарии…", "Loading comments…");
             }
 
             if (!isAvailable)
             {
                 return kind == PlayerCommunityDockKind.Chat
-                    ? PT("Для этого видео YouTube не отдал live chat или chat replay.", "YouTube did not expose live chat or chat replay for this video.")
-                    : PT("Для этого видео YouTube не отдал комментарии.", "YouTube did not expose comments for this video.");
+                    ? PT("Чат для этого стрима недоступен.", "YouTube did not expose live chat or chat replay for this video.")
+                    : PT("Комментарии для этого стрима недоступны.", "YouTube did not expose comments for this video.");
             }
 
             return kind == PlayerCommunityDockKind.Chat
@@ -649,7 +676,9 @@ namespace JokerDBDTracker
 
         private void ApplyCommunityFullscreenState(bool isFullscreen)
         {
-
+#if TRACKER_ENGINE
+            ApplyCommunityDockLayout();
+#else
             if (isFullscreen)
             {
                 _isCommunityChatOpenBeforePlayerFullscreen = _isCommunityChatOpen;
@@ -663,6 +692,7 @@ namespace JokerDBDTracker
             _isCommunityChatOpen = _isCommunityChatOpenBeforePlayerFullscreen;
             _isCommunityCommentsOpen = _isCommunityCommentsOpenBeforePlayerFullscreen;
             ApplyCommunityDockLayout();
+#endif
         }
 
         private void StopCommunityBrowser(PlayerCommunityDockKind kind)
@@ -731,6 +761,8 @@ namespace JokerDBDTracker
 
             return $$"""
                 (() => {
+                    if (window !== window.top || location.hostname !== 'www.youtube.com' || location.pathname !== '/watch') return;
+                    // Do not install page layout or event guards in the chat iframe.
                     // Silence all media at prototype level before any YouTube JS runs.
                     // This intercepts volume/muted setters and play() so the background video is always silent.
                     try {
@@ -765,6 +797,7 @@ namespace JokerDBDTracker
                     const mediaKillSelector = `{{mediaKillSelector}}`;
 
                     const ensureStyle = () => {
+                        if (!document.documentElement) return;
                         if (document.getElementById('jdbd-community-dock-style-' + mode)) {
                             return;
                         }
@@ -795,7 +828,7 @@ namespace JokerDBDTracker
 
                             ytd-masthead, #masthead-container, #guide, ytd-mini-guide-renderer,
                             #player, #player-container, #player-theater-container, #full-bleed-container,
-                            #secondary, #secondary-inner, #related, ytd-watch-metadata,
+                            #related, ytd-watch-metadata,
                             #meta, #description, #description-inline-expander, #description-inner,
                             #top-row, #bottom-row, #above-the-fold, ytd-watch-next-feed-renderer,
                             ytd-watch-next-secondary-results-renderer {
@@ -831,6 +864,13 @@ namespace JokerDBDTracker
                             }
 
                             ${mode === 'chat' ? `
+                                #secondary:has(ytd-live-chat-frame), #secondary-inner:has(ytd-live-chat-frame),
+                                #secondary:has(#chat), #secondary-inner:has(#chat) {
+                                    display: block !important;
+                                    visibility: visible !important;
+                                    overflow: visible !important;
+                                    transform: none !important;
+                                }
                                 ytd-live-chat-frame iframe,
                                 #chatframe {
                                     display: block !important;
@@ -898,9 +938,13 @@ namespace JokerDBDTracker
                         }
                     };
 
+                    let lastAvailability = null;
                     const reportState = () => {
                         try {
-                            const hasContent = !!document.querySelector(contentSelector);
+                            const node = document.querySelector(mode === 'chat' ? 'ytd-live-chat-frame iframe,iframe#chatframe,.ytp-chat-widget' : contentSelector);
+                            const hasContent = !!node && node.getClientRects().length > 0;
+                            if (lastAvailability === hasContent) return;
+                            lastAvailability = hasContent;
                             window.chrome?.webview?.postMessage(`${statePrefix}${hasContent ? '1' : '0'}`);
                         } catch {
                             // no-op
@@ -932,8 +976,6 @@ namespace JokerDBDTracker
                             '#player-container',
                             '#player-theater-container',
                             '#full-bleed-container',
-                            '#secondary',
-                            '#secondary-inner',
                             '#related',
                             'ytd-watch-metadata',
                             '#meta',
@@ -945,9 +987,7 @@ namespace JokerDBDTracker
                         document.querySelectorAll(hideSelector).forEach(hideElement);
                         document.querySelectorAll(contentSelector).forEach(showElement);
 
-                        if (mode === 'comments') {
-                            document.getElementById('comments')?.scrollIntoView?.({ block: 'start' });
-                        }
+
 
                         reportState();
                     };
@@ -988,11 +1028,11 @@ namespace JokerDBDTracker
                         };
 
                         const observer = new MutationObserver(scheduleRepair);
-                        observer.observe(document.documentElement, {
+                        observer.observe(document.documentElement || document, {
                             childList: true,
                             subtree: true,
                             attributes: true,
-                            attributeFilter: ['style', 'class', 'hidden']
+                            attributeFilter: ['class', 'hidden', 'src']
                         });
 
                         document.addEventListener('yt-page-data-updated', scheduleRepair, true);

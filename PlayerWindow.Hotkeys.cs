@@ -15,8 +15,10 @@ namespace JokerDBDTracker
         private void RegisterGlobalHotkeys()
         {
 #if TRACKER_ENGINE
-            if (!IsKeyboardFocusWithin) return;
-#endif
+            // Both WebViews now use scoped key handlers. Do not register bare
+            // letters system-wide or steal typing from another application.
+            return;
+#else
             var windowHandle = (PresentationSource.FromVisual(this) as HwndSource)?.Handle ?? new WindowInteropHelper(_host).Handle;
             if (windowHandle == IntPtr.Zero)
             {
@@ -32,6 +34,7 @@ namespace JokerDBDTracker
             {
                 RegisterSingleHotkey(windowHandle, key);
             }
+#endif
         }
 
         private void PlayerWindow_Activated(object? sender, EventArgs e)

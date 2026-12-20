@@ -28,7 +28,9 @@ namespace JokerDBDTracker
                 _activePlayer = player;
                 try
                 {
+#if !TRACKER_ENGINE
                     await AnimateCoverToPlayerAsync(video);
+#endif
                     LibraryWorkspace.Visibility = Visibility.Collapsed;
                     LibraryNavigation.Visibility = Visibility.Collapsed;
                     PlayerWorkspace.Visibility = Visibility.Visible;
@@ -40,10 +42,12 @@ namespace JokerDBDTracker
                 {
                     PlayerWorkspace.Content = null;
                     PlayerWorkspace.Visibility = Visibility.Collapsed;
+                    _activePlayer = null;
+#if !TRACKER_ENGINE
                     LibraryNavigation.Visibility = Visibility.Visible;
                     LibraryWorkspace.Visibility = Visibility.Visible;
-                    _activePlayer = null;
                     AnimatePanelEntrance(LibraryWorkspace);
+#endif
                 }
 
                 if (player.PlaybackStarted)
@@ -51,6 +55,9 @@ namespace JokerDBDTracker
                     video.LastPlaybackSeconds = player.LastPlaybackSeconds;
                     _playbackSecondsHistory[video.VideoId] = player.LastPlaybackSeconds;
                 }
+#if TRACKER_ENGINE
+                await SaveHistoryAsync();
+#else
                 if (!_settingsReadFailed) await LoadAndApplySettingsAsync();
                 await RefreshFavoritesClipsAsync();
 
@@ -61,6 +68,7 @@ namespace JokerDBDTracker
                 VideoList.Items.Refresh();
                 RefreshStartCard();
                 ClearAllSelections();
+#endif
                 return player.PlaybackStarted;
             }
             catch (Exception ex)

@@ -2070,8 +2070,8 @@
                     <Border x:Name="CommunityChatDock"
                             Margin="0"
                             Padding="12"
-                            Background="#DE23241F"
-                            BorderBrush="#42C3BDB0"
+                            Background="#101A2B"
+                            BorderBrush="#245583AF"
                             BorderThickness="1"
                             CornerRadius="12"
                             Visibility="Collapsed"
@@ -2111,8 +2111,8 @@
                                         Click="CommunityChatCloseButton_Click"/>
                             </Grid>
                             <Border Grid.Row="2"
-                                    Background="#B0252621"
-                                    BorderBrush="#3B897F69"
+                                    Background="#0F1928"
+                                    BorderBrush="#234C7299"
                                     BorderThickness="1"
                                     CornerRadius="10"
                                     ClipToBounds="True">
@@ -2120,7 +2120,7 @@
                                     <wv2:WebView2 x:Name="CommunityChatBrowser"
                                                   Visibility="Collapsed"/>
                                     <Border x:Name="CommunityChatOverlay"
-                                            Background="#E4262722"
+                                            Background="#101A2B"
                                             Visibility="Visible"
                                             IsHitTestVisible="False">
                                         <StackPanel HorizontalAlignment="Center"
@@ -2135,7 +2135,7 @@
                                             <TextBlock x:Name="CommunityChatOverlayText"
                                                        Margin="0,8,0,0"
                                                        Text="Загружаю live chat или chat replay..."
-                                                       Foreground="#DBD8D0"
+                                                       Foreground="#B3C4DA"
                                                        FontSize="12"
                                                        TextAlignment="Center"
                                                        TextWrapping="Wrap"/>
@@ -2145,7 +2145,7 @@
                             </Border>
                             <TextBlock x:Name="CommunityChatStatusText"
                                        Margin="0,10,0,0"
-                                       Foreground="#83CFC3"
+                                       Foreground="#9AAFC9"
                                        FontSize="11"
                                        TextWrapping="Wrap"/>
                         </Grid>
@@ -2155,8 +2155,8 @@
                     <Border x:Name="CommunityCommentsDock"
                             Margin="0"
                             Padding="12"
-                            Background="#DE23241F"
-                            BorderBrush="#42C3BDB0"
+                            Background="#101A2B"
+                            BorderBrush="#245583AF"
                             BorderThickness="1"
                             CornerRadius="12"
                             Visibility="Collapsed"
@@ -2196,8 +2196,8 @@
                                         Click="CommunityCommentsCloseButton_Click"/>
                             </Grid>
                             <Border Grid.Row="2"
-                                    Background="#B0252621"
-                                    BorderBrush="#3B897F69"
+                                    Background="#0F1928"
+                                    BorderBrush="#234C7299"
                                     BorderThickness="1"
                                     CornerRadius="10"
                                     ClipToBounds="True">
@@ -2205,7 +2205,7 @@
                                     <wv2:WebView2 x:Name="CommunityCommentsBrowser"
                                                   Visibility="Collapsed"/>
                                     <Border x:Name="CommunityCommentsOverlay"
-                                            Background="#E4262722"
+                                            Background="#101A2B"
                                             Visibility="Visible"
                                             IsHitTestVisible="False">
                                         <StackPanel HorizontalAlignment="Center"
@@ -2220,7 +2220,7 @@
                                             <TextBlock x:Name="CommunityCommentsOverlayText"
                                                        Margin="0,8,0,0"
                                                        Text="Загружаю ленту комментариев этого видео..."
-                                                       Foreground="#DBD8D0"
+                                                       Foreground="#B3C4DA"
                                                        FontSize="12"
                                                        TextAlignment="Center"
                                                        TextWrapping="Wrap"/>
@@ -2230,7 +2230,7 @@
                             </Border>
                             <TextBlock x:Name="CommunityCommentsStatusText"
                                        Margin="0,10,0,0"
-                                       Foreground="#83CFC3"
+                                       Foreground="#9AAFC9"
                                        FontSize="11"
                                        TextWrapping="Wrap"/>
                         </Grid>

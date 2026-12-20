@@ -227,12 +227,14 @@ namespace JokerDBDTracker
                     _allVideos.Add(video);
                 }
 
+#if !TRACKER_ENGINE
                 RefreshVisibleVideos();
                 RefreshRecommendations();
                 RefreshProfile();
                 RefreshHomeSummary();
                 UpdateStreakText();
                 if (!_introDismissed && _allVideos.Count > 0) PsiIntro.SetCatalogState(true, false);
+#endif
             }
             catch (Exception ex)
             {

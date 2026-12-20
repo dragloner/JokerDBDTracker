@@ -1,10 +1,33 @@
-import { useState } from 'react'
-import { Check, Trash2, Play, Bookmark, RotateCcw } from 'lucide-react'
+import { useText } from './language'
+import { useState, useRef, useEffect } from 'react'
+import { defaults, prettyKey } from './keys'
+import {
+  Blend,
+  SunMoon,
+  Contrast,
+  Moon,
+  Palette,
+  Rainbow,
+  Droplets,
+  ScanEye,
+  ScanLine,
+  Vibrate,
+  FlipHorizontal,
+  CloudLightning,
+  Snowflake,
+  FlipVertical,
+  Aperture,
+} from 'lucide-react'
+import { Pencil, Check, Trash2, Play, Bookmark, RotateCcw } from 'lucide-react'
 import { effects, sounds } from './Details'
-import { clock } from './model'
+import { clock, matching, parseClock } from './model'
 type Slider = { name: string; min: number; max: number; value: number }
 export type Tools = {
   id: string
+  loading: boolean
+  binds?: Record<string, string>
+  spam?: boolean
+  interaction?: boolean
   flags: boolean[]
   sliders: Slider[]
   presets: { name: string; description: string }[]
@@ -30,22 +53,60 @@ export function PlayerTools({
   tab,
   data,
   send,
+  capture,
+  clear,
 }: {
+  capture?: { seconds: number; seq: number }
+  clear: () => void
   tab: string
   data: Tools
   send: (name: string, value?: number, text?: string) => void
 }) {
+  const tr = useText()
   const [slot, choose] = useState(0)
   const [title, rename] = useState(data.slots[0]?.name || '')
   const [label, edit] = useState('')
+  const [search, find] = useState('')
+  const [editing, setEditing] = useState('')
+  const [timestamp, time] = useState('')
+  const momentInput = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (!capture) return
+    setEditing('')
+    time(clock(capture.seconds))
+    momentInput.current?.focus()
+  }, [capture])
   const [confirm, ask] = useState('')
+  const glyphs = [
+    Blend,
+    Aperture,
+    SunMoon,
+    Contrast,
+    Moon,
+    Palette,
+    Rainbow,
+    Droplets,
+    ScanEye,
+    ScanLine,
+    Vibrate,
+    FlipHorizontal,
+    CloudLightning,
+    Snowflake,
+    FlipVertical,
+  ]
   function range(s: Slider, name: string) {
+    if (!s) return null
     return (
       <label key={s.name} className="adjust">
-        <span>{name}</span>
+        <span>{tr(name)}</span>
         <b>{+s.value.toFixed(2)}</b>
         <input
-          aria-label={name}
+          aria-label={tr(name)}
+          style={
+            {
+              '--level': (100 * (s.value - s.min)) / Math.max(0.001, s.max - s.min) + '%',
+            } as React.CSSProperties
+          }
           type="range"
           min={s.min}
           max={s.max}
@@ -56,20 +117,13 @@ export function PlayerTools({
       </label>
     )
   }
-  function reset(name: string) {
-    return (
-      <button className="toolReset" onClick={() => send(name)}>
-        <RotateCcw />
-        Сбросить
-      </button>
-    )
-  }
   return (
     <div className="toolBody">
       {tab === 'Эффекты' ? (
         <>
-          {reset('ResetEffectsButton')}
           {effects.map((name, i) => {
+            const Symbol = glyphs[i]
+            const key = 'Effect' + (i + 1) + 'Bind'
             const slider = data.sliders[[-1, -1, -1, 0, 1, 2, 3, 4, 5, 6, 7, -1, 8, 9, -1][i]]
             return (
               <div className="effect" key={name}>
@@ -78,31 +132,44 @@ export function PlayerTools({
                   aria-pressed={data.flags[i]}
                   onClick={() => send('Fx' + (i + 1), data.flags[i] ? 0 : 1)}
                 >
-                  {name}
+                  <Symbol />
+                  <span className="fxName">{tr(name)}</span>
+                  <kbd>{prettyKey(data.binds?.[key] ?? defaults[key])}</kbd>
                   <span className="switch">{data.flags[i] && <Check />}</span>
                 </button>
-                {slider && data.flags[i] && range(slider, 'Сила · ' + name)}
+                {slider && data.flags[i] && range(slider, 'Сила')}
               </div>
             )
           })}
         </>
       ) : tab === 'Звук' ? (
         <>
+          <button
+            className="toolReset"
+            aria-pressed={!!data.spam}
+            onClick={() => send('spam', data.spam ? 0 : 1)}
+          >
+            {tr('Наложение звуков')}
+            <span className="switch">{data.spam && <Check />}</span>
+          </button>
           <div className="soundboard">
             {sounds.map((name, i) => (
               <button key={name} onClick={() => send(soundNames[i] + 'SoundButton')}>
-                {name}
+                {tr(name)}
               </button>
             ))}
           </div>
-          {reset('ResetAudioFxButton')}
+          <button className="toolReset" onClick={() => send('ResetAudioFxButton')}>
+            <RotateCcw />
+            {tr('Сбросить только звук')}
+          </button>
           {audio.map((name, i) => range(data.sliders[10 + i], name))}
         </>
       ) : tab === 'Пресеты' ? (
         <>
           <div className="slot">
             <select
-              aria-label="Слот пресета"
+              aria-label={tr('Слот пресета')}
               value={slot}
               onChange={(e) => {
                 const i = +e.target.value
@@ -113,19 +180,19 @@ export function PlayerTools({
             >
               {data.slots.map((s, i) => (
                 <option key={i} value={i}>
-                  {i + 1}. {s.name || 'Свободно'}
+                  {i + 1}. {s.name || tr('Свободно')}
                 </option>
               ))}
             </select>
             <input
-              placeholder="Название пресета"
+              placeholder={tr('Название пресета')}
               value={title}
               onChange={(e) => rename(e.target.value)}
               maxLength={40}
             />
             <div className="detailbar">
               <button disabled={!data.slots[slot]?.filled} onClick={() => send('loadSlot', slot)}>
-                Применить
+                {tr('Применить')}
               </button>
               <button
                 onClick={() => {
@@ -134,10 +201,10 @@ export function PlayerTools({
                   ask('')
                 }}
               >
-                {confirm === 'save' ? 'Перезаписать?' : 'Сохранить'}
+                {tr(confirm === 'save' ? 'Перезаписать?' : 'Сохранить')}
               </button>
               <button
-                title="Очистить слот"
+                title={tr('Очистить слот')}
                 disabled={!data.slots[slot]?.filled}
                 onClick={() => {
                   if (confirm !== 'clear') return ask('clear')
@@ -146,7 +213,7 @@ export function PlayerTools({
                   ask('')
                 }}
               >
-                {confirm === 'clear' ? 'Удалить?' : <Trash2 />}
+                {confirm === 'clear' ? tr('Удалить?') : <Trash2 />}
               </button>
             </div>
             <small role="status">{data.status}</small>
@@ -164,40 +231,101 @@ export function PlayerTools({
             className="slot"
             onSubmit={(e) => {
               e.preventDefault()
-              send('bookmark', 0, label)
+              if (editing) {
+                const seconds = parseClock(timestamp)
+                if (seconds === null || !label.trim()) return
+                send('editMoment', seconds, JSON.stringify({ id: editing, label }))
+                setEditing('')
+              } else if (capture) {
+                const seconds = parseClock(timestamp)
+                if (seconds === null) return
+                send('captured', seconds, label)
+                clear()
+              } else send('bookmark', 0, label)
               edit('')
             }}
           >
             <input
-              placeholder="Название момента"
+              placeholder={tr('Название момента')}
+              ref={momentInput}
               maxLength={100}
               value={label}
               onChange={(e) => edit(e.target.value)}
             />
-            <button>
+            {(editing || capture) && (
+              <input
+                aria-label={tr('Время')}
+                placeholder="00:00:00"
+                value={timestamp}
+                onChange={(e) => time(e.target.value)}
+              />
+            )}
+            <button
+              disabled={
+                (!!editing && !label.trim()) || (!!(editing || capture) && parseClock(timestamp) === null)
+              }
+            >
               <Bookmark />
-              Сохранить момент
+              {tr(editing ? 'Сохранить изменения' : 'Сохранить момент')}
             </button>
-          </form>
-          {data.moments.map((m) => (
-            <div key={m.id} className="detailbar momentRow">
-              <button onClick={() => send('seek', m.seconds)}>
-                <Play />
-                {clock(m.seconds)} · {m.label}
-              </button>
+            {(editing || capture) && (
               <button
-                title="Удалить момент"
+                type="button"
                 onClick={() => {
-                  if (confirm !== m.id) return ask(m.id)
-                  send('deleteMoment', 0, m.id)
-                  ask('')
+                  clear()
+                  setEditing('')
+                  edit('')
                 }}
               >
-                {confirm === m.id ? 'Удалить?' : <Trash2 />}
+                {tr('Отмена')}
               </button>
-            </div>
-          ))}
-          {!data.moments.length && <p>В этом стриме пока нет сохранённых моментов.</p>}
+            )}
+          </form>
+          <label className="search">
+            <input
+              placeholder={tr('Название или время')}
+              value={search}
+              onChange={(e) => find(e.target.value)}
+            />
+          </label>
+          {data.moments
+            .filter((m) => matching(m.label + ' ' + clock(m.seconds), search))
+            .map((m) => (
+              <div key={m.id} className="detailbar momentRow">
+                <button onClick={() => send('seek', m.seconds)}>
+                  <Play />
+                  {clock(m.seconds)} · {m.label}
+                </button>
+                <button
+                  title={tr('Изменить момент')}
+                  onClick={() => {
+                    clear()
+                    setEditing(m.id)
+                    edit(m.label)
+                    time(clock(m.seconds))
+                    ask('')
+                    momentInput.current?.focus()
+                  }}
+                >
+                  <Pencil />
+                </button>
+                <button
+                  title={tr('Удалить момент')}
+                  onClick={() => {
+                    if (confirm !== m.id) return ask(m.id)
+                    if (editing === m.id) {
+                      setEditing('')
+                      edit('')
+                    }
+                    send('deleteMoment', 0, m.id)
+                    ask('')
+                  }}
+                >
+                  {confirm === m.id ? tr('Удалить?') : <Trash2 />}
+                </button>
+              </div>
+            ))}
+          {!data.moments.length && <p>{tr('В этом стриме пока нет сохранённых моментов.')}</p>}
         </>
       )}
     </div>

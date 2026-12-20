@@ -1,3 +1,4 @@
+import { useText } from './language'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Radio, Volume2, VolumeX, Radiation } from 'lucide-react'
 import ambience from '../../Assets/Intro/psi-ambience.wav'
@@ -17,6 +18,7 @@ type Props = { count?: number; sound: boolean; toggle: () => void; done: () => v
 export default function PsiIntro({ count, sound, toggle, done, motion }: Props) {
   const [leaving, leave] = useState(false)
   const [phrase, change] = useState(0)
+  const tr = useText()
   const scene = useRef<HTMLDivElement>(null)
   const started = useRef(false)
   const [audio] = useState(() => [ambience, wake, enter].map((url) => new Audio(url)))
@@ -95,7 +97,7 @@ export default function PsiIntro({ count, sound, toggle, done, motion }: Props) 
     <div
       className={'psi ' + (leaving ? 'depart' : '')}
       role="dialog"
-      aria-label="Мир ПСИ"
+      aria-label={tr('Мир ПСИ')}
       ref={scene}
       onPointerMove={(e) => {
         if (!motion) return
@@ -125,31 +127,36 @@ export default function PsiIntro({ count, sound, toggle, done, motion }: Props) 
         </strong>
         <div className="grow" />
         <button disabled={leaving} aria-pressed={sound} onClick={toggle}>
-          {sound ? <Volume2 /> : <VolumeX />}Звук {sound ? 'вкл' : 'выкл'}
+          {sound ? <Volume2 /> : <VolumeX />}
+          {tr('Звук')} {tr(sound ? 'вкл' : 'выкл')}
         </button>
       </div>
       <div className="psiCopy">
         <div className="signal">
           <Radio />
-          Сигнал обнаружен
+          {tr('Сигнал обнаружен')}
         </div>
         <h1>
-          МИР <span>ПСИ</span>
+          {tr('МИР')} <span>{tr('ПСИ')}</span>
         </h1>
         <div key={phrase} className="phrase">
-          {phrases[phrase]}
+          {tr(phrases[phrase])}
         </div>
-        <p>Джокер. По ту сторону сигнала.</p>
+        <p>{tr('Джокер. По ту сторону сигнала.')}</p>
         <button className="psiEnter" disabled={leaving} onClick={open}>
-          Войти в мир ПСИ <ArrowRight />
+          {tr('Войти в мир ПСИ')} <ArrowRight />
         </button>
         <kbd>Enter</kbd>
       </div>
       <div className="psiBottom">
-        <span>ПСИ-СЕКТОР &nbsp; / &nbsp; 01</span>
+        <span>{tr('ПСИ-СЕКТОР / 01')}</span>
         <div />
-        {count === undefined ? 'Подключение к библиотеке…' : count ? 'В библиотеке · ' + count : 'Библиотека'}
-        <b>1.5</b>
+        {count === undefined
+          ? tr('Подключение к библиотеке…')
+          : count
+            ? tr('В библиотеке · ') + count
+            : tr('Библиотека')}
+        <b>1.5.1</b>
       </div>
     </div>
   )

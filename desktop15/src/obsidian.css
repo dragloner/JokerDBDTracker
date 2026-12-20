@@ -167,7 +167,7 @@ article:is(:hover, :focus-within) strong {
   background:
     linear-gradient(90deg, #0a1221 25%, #0a1221c9 52%, transparent),
     url('../../Assets/Intro/psi-joker-zone.png') center 25% / cover;
-  filter: saturate(.75);
+  filter: saturate(0.75);
 }
 .profileCover h2 {
   font-size: 48px;
@@ -474,4 +474,317 @@ article:is(:hover, :focus-within) strong {
 }
 .stage {
   grid-template-rows: minmax(0, 1fr);
+}
+
+/* 1.5.1. Glass is restricted to surfaces that float above other content. */
+.shell {
+  zoom: var(--ui-scale, 1);
+  height: calc(100dvh / var(--ui-scale, 1));
+  width: calc(100vw / var(--ui-scale, 1));
+}
+.shell .workspace {
+  background: radial-gradient(ellipse at 82% 0%, #14253b88, transparent 58%), #0a0f18;
+}
+aside {
+  background: linear-gradient(170deg, #121f31, #0d1420 37%, #0b111c);
+  box-shadow: none;
+}
+.brand svg {
+  filter: none;
+}
+footer span:before {
+  display: none;
+}
+nav button {
+  transition:
+    background 0.16s ease,
+    color 0.16s ease;
+}
+nav button[aria-current] {
+  background: linear-gradient(105deg, #2177cf40, #1778cc18);
+  box-shadow: inset 0 0 0 1px #81bfff23;
+}
+.search {
+  background: #121c2a;
+  border-color: #aecded20;
+}
+.avatar,
+.profileAvatar {
+  box-shadow: 0 0 0 3px #98ccff14;
+}
+.hero {
+  border-radius: 20px;
+  box-shadow: 0 12px 40px #0002;
+}
+.hero:after {
+  background:
+    linear-gradient(90deg, #08101eea 4%, #0a1424c9 33%, #0a152461 62%, transparent 93%),
+    linear-gradient(0deg, #060d18b3, transparent 46%);
+  box-shadow: inset 0 0 0 1px #bae1ff24;
+}
+.art {
+  filter: hue-rotate(141deg) saturate(0.8) contrast(1.02);
+}
+.aurora {
+  display: none;
+}
+.heroText {
+  width: min(72%, 780px);
+}
+.hero h2 {
+  font-size: clamp(23px, 3.2cqw, 42px);
+  line-height: 1.16;
+  letter-spacing: -0.025em;
+}
+.hero button:not(.primary),
+.actions button,
+.stick {
+  background: #132034cf;
+  border-color: #b4ceee26;
+  backdrop-filter: blur(16px);
+}
+.primary {
+  background: linear-gradient(110deg, #8ad9ff, #63b7ff);
+  box-shadow:
+    inset 0 1px #ecf8ff66,
+    0 4px 15px #09132e30;
+}
+header,
+.page,
+.tools,
+.stats > div,
+.line,
+.detailbar,
+.medal > div,
+.stick button {
+  min-width: 0;
+}
+.tools {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.tools .search {
+  margin: 0;
+  flex: 1;
+  min-width: min(100%, 230px);
+}
+.tools h2 {
+  margin-right: 8px;
+}
+.tools select {
+  max-width: 100%;
+  padding-right: 36px;
+}
+.select {
+  max-width: 100%;
+}
+.line {
+  gap: 12px;
+  padding: 17px 19px;
+}
+.line b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.line span {
+  min-width: 0;
+}
+.line:hover:enabled,
+.pref:is(button):hover:enabled,
+.medal.earned:hover {
+  border-color: #80bfff43;
+  background-color: #1b2b42;
+}
+:is(.line, .pref, .medal, .stats > div) {
+  border-color: #a6cfff17;
+  background: linear-gradient(135deg, #141f2fdf, #101927dd);
+  border-radius: 15px;
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease;
+}
+.medal.earned {
+  background: linear-gradient(140deg, #193552aa, #101b2c);
+  border-color: #81c1ff36;
+}
+.profileCover {
+  border-radius: 20px;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+}
+.stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 10px;
+}
+.stats > div {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(22px, 2.1cqw, 29px);
+  color: #e2efff;
+}
+.stats em {
+  color: #a7bad1;
+}
+.stick {
+  padding: 12px;
+  border: 1px solid #b5d7f423;
+  border-radius: 16px;
+  box-shadow: 0 16px 30px #04091544;
+}
+.maintenance {
+  margin-top: 32px;
+  display: grid;
+  min-width: 0;
+  gap: 18px;
+}
+.maintenance pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 300px;
+  overflow: auto;
+  background: #080e18;
+  color: #b9ccdf;
+  padding: 14px;
+  border-radius: 12px;
+}
+.updateNote {
+  color: #93d0ff;
+  align-self: start;
+  margin-left: var(--gap);
+}
+.maintenance button,
+.stick button,
+.detailbar button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.captureRow select {
+  width: 34px;
+  padding: 6px;
+  color: transparent;
+  background-color: #0c1624;
+}
+.captureRow select option {
+  color: white;
+}
+.captureRow button {
+  background: #152538;
+}
+.captureRow button:last-child {
+  color: #9cb7d0;
+  background: none;
+  border: none;
+}
+.captureRow button:first-of-type {
+  border-radius: 8px;
+  min-width: 40px;
+}
+.captureRow {
+  padding: 12px 13px;
+  gap: 5px;
+}
+.captureRow button:last-child:disabled {
+  opacity: 0.25;
+}
+.page:has(.maintenance) > .line {
+  min-height: 56px;
+}
+@container (max-width:700px) {
+  .heroText {
+    width: 100%;
+  }
+  .hero .row {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .profileCover {
+    padding: 18px;
+  }
+  .line {
+    padding: 13px;
+    gap: 8px;
+  }
+  .line b {
+    max-width: 46%;
+  }
+  .stick h2 {
+    font-size: 17px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
+.pref select:not(.bindMenu select),
+.slot select {
+  appearance: auto;
+}
+.bindMenu {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 28px;
+  height: 36px;
+  border-radius: 8px;
+  color: #a6bad7;
+}
+.bindMenu:hover,
+.bindMenu:focus-within {
+  background: #a7cdff14;
+  color: white;
+}
+.bindMenu svg {
+  width: 15px;
+  height: 15px;
+}
+.captureRow .bindMenu select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+}
+.captureRow .bindMenu:focus-within {
+  outline: 2px solid var(--blue);
+}
+.rail {
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 4px;
+}
+.rail article {
+  scroll-snap-align: start;
+}
+.pref .switch {
+  border: 0;
+  width: 34px;
+  height: 20px;
+  border-radius: 22px;
+  background: #344760;
+  display: flex;
+  padding: 3px;
+  transition: background 0.16s;
+}
+.pref .switch:after {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #cddced;
+  transition: transform 0.18s ease-out;
+}
+.pref .switch svg {
+  display: none;
+}
+.pref[aria-pressed='true'] .switch {
+  background: #327fde;
+}
+.pref[aria-pressed='true'] .switch:after {
+  transform: translateX(14px);
+  background: #fff;
+}
+.pref[aria-pressed='true'] {
+  color: #ebf4ff;
 }
