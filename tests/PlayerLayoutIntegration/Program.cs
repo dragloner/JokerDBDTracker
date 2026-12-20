@@ -40,6 +40,7 @@ internal static class Program
                 }
                 window.Show();
                 var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: Path.GetFullPath("artifacts/player-layout-integration"));
+                await SurfaceChecks.RunAsync(window, environment);
                 await browser.EnsureCoreWebView2Async(environment);
                 browser.CoreWebView2.IsMuted = true;
                 browser.CoreWebView2.Settings.AreDevToolsEnabled = false;
@@ -97,6 +98,8 @@ internal static class Program
                 var brush = (System.Windows.Media.ImageBrush)intro.FindName("SceneBrush");
                 if (brush.ImageSource is not null) throw new Exception("Intro artwork retained after disposal");
                 Console.WriteLine("PASS animated intro entry is single-shot and releases its artwork/resources");
+                if (typeof(PlayerWindow).Assembly.GetType("JokerDBDTracker.DesktopEngine") != null)
+                    await StreamSwitchChecks.RunAsync(window, environment);
                 Environment.ExitCode = 0;
             }
             catch (Exception ex) { Console.WriteLine("FAIL " + ex); Environment.ExitCode = 1; }

@@ -2,12 +2,41 @@ using System.IO;
 using System.Reflection;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
 using JokerDBDTracker;
+using JokerDBDTracker.Models;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
 internal static class Program
 {
+    private static void CheckPresetReset()
+    {
+        // Keep the control unloaded so the test cannot navigate to a real stream.
+        var host = new MainWindow();
+        var player = (PlayerWindow)Activator.CreateInstance(typeof(PlayerWindow),
+            BindingFlags.Instance | BindingFlags.NonPublic, null,
+            new object[] { host, new YouTubeVideo(), 0, null }, null)!;
+        void Click(string name) => ((Button)player.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var status = (TextBlock)player.FindName("PresetStatusText");
+        var grayscale = (CheckBox)player.FindName("Fx1");
+        var boost = (Slider)player.FindName("AudioVolumeBoostSlider");
+        var pitch = (Slider)player.FindName("AudioPitchSemitonesSlider");
+        foreach (var preset in new[] { "PresetJNightmareButton", "PresetJFireButton" })
+        {
+            Click(preset);
+            if (boost.Value == 0 || pitch.Value == 0 || grayscale.IsChecked != (preset == "PresetJNightmareButton"))
+                throw new Exception($"Preset not applied: {preset}");
+            var applied = status.Text;
+            Click("ResetEffectsButton");
+            if (grayscale.IsChecked != false || boost.Value != 0 || pitch.Value != 0)
+                throw new Exception($"Combined reset left effects enabled: {preset}");
+            if (applied == status.Text)
+                throw new Exception($"Reset still reports the applied preset: {preset}");
+        }
+        Console.WriteLine("PASS mixed and audio-only presets reset together and clear the applied status.");
+    }
+
     [STAThread]
     static void Main()
     {
@@ -18,6 +47,7 @@ internal static class Program
             var window = new Window { Content = browser, Width = 320, Height = 160, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
             try
             {
+                CheckPresetReset();
                 window.Show();
                 var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: Path.GetFullPath("artifacts/web-audio-check-data"));
                 await browser.EnsureCoreWebView2Async(environment);

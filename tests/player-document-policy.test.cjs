@@ -28,6 +28,13 @@ function page(url, { consent = false, loading = false, iframe = false } = {}) {
 }
 
 const watch = 'https://www.youtube.com/watch?v=abcdefghijk';
+for (const [hasPlayer, consent, expected] of [[false, false, 'pending'], [true, true, 'interactive'], [true, false, 'ready']]) {
+    const state = page(watch, { consent });
+    state.context.document.readyState = 'interactive';
+    state.context.document.querySelector = selector =>
+        selector === '#movie_player .html5-video-container video.html5-main-video' && hasPlayer ? {} : null;
+    assert.equal(vm.runInContext(scripts.pageState, state.context), expected);
+}
 for (const url of [
     'https://consent.youtube.com/m?continue=' + encodeURIComponent(watch),
     'https://consent.google.com/m',
