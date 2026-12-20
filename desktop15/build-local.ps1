@@ -14,9 +14,10 @@ try {
     $feature = if ($Smoke) {'smoke'} else {'custom-protocol'}
     cargo build --locked --manifest-path src-tauri/Cargo.toml --features $feature
     if ($LASTEXITCODE) {throw "Tauri build failed"}
-    $folder = if ($Smoke) {'../artifacts/native-test15'} else {'../artifacts/JokerDBDTracker-1.5'}
+    $folder = if ($Smoke) {'../artifacts/native-test15'} else {'../artifacts/JokerDBDTracker-1.5.1'}
     New-Item -ItemType Directory -Force "$folder/engine" | Out-Null
     Copy-Item src-tauri/target/debug/jokerdbdtracker.exe "$folder/JokerDBDTracker.exe" -Force
+    if (Test-Path src-tauri/target/debug/WebView2Loader.dll) {Copy-Item src-tauri/target/debug/WebView2Loader.dll "$folder/"}
     Get-ChildItem engine -Exclude Logs,*.pdb,*.xml | Copy-Item -Destination "$folder/engine" -Force -Recurse
     if ($Smoke) {
         Set-Location ..
